@@ -1,6 +1,8 @@
 # DarkRea1.github.io
 personal website test
 
+入口： https://darkrea1.github.io
+
 ## test1
 
 ### test2
