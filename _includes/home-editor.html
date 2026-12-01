@@ -1,0 +1,51 @@
+<details id="editor" class="editor-panel" data-api-url="{{ site.editor_api_url | escape }}">
+  <summary>管理主页</summary>
+  <p id="editor-status" role="status"></p>
+  <form id="editor-login" hidden>
+    <label for="editor-password">编辑密码</label>
+    <div class="editor-row">
+      <input id="editor-password" type="password" autocomplete="current-password" required maxlength="240">
+      <button type="submit">解锁编辑</button>
+    </div>
+  </form>
+  <div id="editor-workspace" hidden>
+    <button id="editor-logout" type="button">退出编辑</button>
+    <form id="note-editor">
+      <fieldset>
+        <legend>编辑 Markdown</legend>
+        <label for="note-select">文章</label>
+        <select id="note-select">
+          <option value="">新建笔记</option>
+        </select>
+        <label for="note-slug">文件名</label>
+        <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
+        <label for="note-source">Markdown 源文</label>
+        <textarea id="note-source" rows="16" spellcheck="false" required></textarea>
+        <button type="submit">保存笔记</button>
+      </fieldset>
+    </form>
+
+    <form id="appearance-editor">
+      <fieldset>
+        <legend>背景和音乐</legend>
+        <label for="background-color">背景颜色</label>
+        <input id="background-color" type="color">
+        <label for="background-image">背景图片地址</label>
+        <input id="background-image" type="text" placeholder="https://… 或 /assets/…">
+        <h3>播放列表</h3>
+        <div id="track-fields"></div>
+        <button id="add-track" type="button">添加曲目</button>
+        <button id="preview-appearance" type="button">预览设置</button>
+        <button type="submit">保存背景和音乐</button>
+      </fieldset>
+    </form>
+  </div>
+</details>
+
+<template id="track-template">
+  <div class="track-fields">
+    <label>曲名<input data-track-title maxlength="120" required></label>
+    <label>音频直链<input data-track-url placeholder="https://… 或 /assets/music/…" maxlength="2048" required></label>
+    <button data-remove-track type="button">移除</button>
+  </div>
+</template>
