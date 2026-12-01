@@ -1,42 +1,50 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>test · 个人主页</title>
-  <style>
-    body {
-      max-width: 720px;
-      margin: 4rem auto;
-      padding: 0 1.25rem;
-      font: 1rem/1.7 system-ui, sans-serif;
-      color: #1f2937;
-    }
-    section { margin-top: 2.5rem; }
-    a { color: #1756a9; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>你的显示名</h1>
-    <p>上海交通大学 · 人工智能</p>
-    <a href="https://github.com/YOUR-USERNAME">GitHub</a>
-  </header>
+---
+layout: default
+title: 个人主页
+---
+<header>
+  <h1>{{ site.title | escape }}</h1>
+  <p>上海交通大学 · 人工智能</p>
+  <a href="https://github.com/DarkRea1">GitHub</a>
+</header>
 
-  <main>
-    <section>
-      <h2>项目</h2>
+<main>
+  <section>
+    <h2>项目</h2>
 
-      <article>
-        <h3>语言模型推理加速评测</h3>
-        <p>在共同评测任务上比较自回归与扩散语言模型的任务表现和推理吞吐量。</p>
-      </article>
+    <article>
+      <h3>语言模型推理加速评测</h3>
+      <p>在共同评测任务上比较自回归与扩散语言模型的任务表现和推理吞吐量。</p>
+    </article>
 
-      <article>
-        <h3>Unity XR 塔防原型</h3>
-        <p>使用 Unity 和 XR Interaction Toolkit 制作交互式塔防玩法。</p>
-      </article>
-    </section>
-  </main>
-</body>
-</html>
+    <article>
+      <h3>Unity XR 塔防原型</h3>
+      <p>使用 Unity 和 XR Interaction Toolkit 制作交互式塔防玩法。</p>
+    </article>
+  </section>
+
+  <section id="notes">
+    <h2>技术笔记</h2>
+    <ul class="note-list">
+      {% assign notes = site.notes | sort: 'title' %}
+      {% for note in notes %}
+      <li>
+        <a href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
+        {% if note.description %}<p>{{ note.description | escape }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+
+    <p><a href="{{ site.github_repository_url }}/new/{{ site.publishing_branch }}/_notes">在 GitHub 新建笔记</a></p>
+    <details>
+      <summary>新建笔记模板</summary>
+      <p>在 <code>_notes</code> 目录里新建 <code>my-note.md</code>，文件名建议使用小写英文字母、数字和连字符。复制以下模板，写完后提交到 <code>main</code>。</p>
+      <pre><code>---
+title: "笔记标题"
+---
+# 笔记标题
+
+在这里写正文。</code></pre>
+    </details>
+  </section>
+</main>

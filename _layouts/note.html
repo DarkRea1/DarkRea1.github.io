@@ -1,0 +1,14 @@
+---
+layout: default
+---
+<header>
+  <nav class="note-nav" aria-label="笔记导航">
+    <a href="{{ '/' | relative_url }}#notes">← 技术笔记</a>
+    <a href="{{ site.github_repository_url }}/edit/{{ site.publishing_branch }}/{{ page.path | uri_escape | escape }}">在 GitHub 编辑原文</a>
+  </nav>
+</header>
+<main>
+  <article class="markdown">
+    {{ content }}
+  </article>
+</main>

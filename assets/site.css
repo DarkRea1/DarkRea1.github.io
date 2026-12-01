@@ -1,0 +1,59 @@
+body {
+  max-width: 720px;
+  margin: clamp(2rem, 6vw, 4rem) auto;
+  padding: 0 1.25rem;
+  font: 1rem/1.7 system-ui, sans-serif;
+  color: #1f2937;
+  overflow-wrap: anywhere;
+}
+
+section {
+  margin-top: 2.5rem;
+}
+
+a {
+  color: #1756a9;
+}
+
+.note-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+.note-list {
+  padding-inline-start: 1.4rem;
+}
+
+.note-list p {
+  margin: 0.25rem 0 1rem;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.85rem 1rem;
+  background: #f1f5f9;
+  border-radius: 0.4rem;
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.markdown th,
+.markdown td {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  text-align: start;
+}
+
+.markdown th {
+  background: #f1f5f9;
+}

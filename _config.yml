@@ -1,0 +1,16 @@
+title: DarkRea1
+github_repository_url: https://github.com/DarkRea1/DarkRea1.github.io
+publishing_branch: main
+markdown: kramdown
+
+collections:
+  notes:
+    output: true
+    permalink: /notes/:path/
+
+defaults:
+  - scope:
+      path: ""
+      type: notes
+    values:
+      layout: note
