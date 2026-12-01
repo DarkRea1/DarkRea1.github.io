@@ -14,3 +14,9 @@ defaults:
       type: notes
     values:
       layout: note
+
+# Set this to the deployed Cloudflare Worker HTTPS URL to enable the homepage editor.
+editor_api_url: ""
+
+exclude:
+  - worker

@@ -23,6 +23,20 @@ title: 个人主页
     </article>
   </section>
 
+  <section id="music">
+    <h2>音乐</h2>
+    <p id="music-status" role="status">正在加载播放列表…</p>
+    <div id="music-controls" hidden>
+      <div class="editor-row">
+        <button id="previous-track" type="button" aria-label="上一首">上一首</button>
+        <label for="music-track">曲目</label>
+        <select id="music-track"></select>
+        <button id="next-track" type="button" aria-label="下一首">下一首</button>
+      </div>
+      <audio id="music-audio" controls preload="none"></audio>
+    </div>
+  </section>
+
   <section id="notes">
     <h2>技术笔记</h2>
     <ul class="note-list">
@@ -47,4 +61,6 @@ title: "笔记标题"
 在这里写正文。</code></pre>
     </details>
   </section>
+  {% include home-editor.html %}
 </main>
+<script type="module" src="{{ '/assets/editor.js' | relative_url }}"></script>

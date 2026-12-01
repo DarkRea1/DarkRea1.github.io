@@ -1,0 +1,14 @@
+name = "darkrea1-homepage-editor"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+SITE_ORIGIN = "https://darkrea1.github.io"
+GITHUB_REPOSITORY = "DarkRea1/DarkRea1.github.io"
+GITHUB_BRANCH = "main"
+
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }

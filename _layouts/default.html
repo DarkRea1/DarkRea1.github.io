@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.title | default: site.title | escape }}{% if page.title %} · {{ site.title | escape }}{% endif %}</title>
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+  <script type="module" src="{{ '/assets/appearance.js' | relative_url }}"></script>
 </head>
 <body>
   {{ content }}

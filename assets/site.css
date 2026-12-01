@@ -57,3 +57,117 @@ pre {
 .markdown th {
   background: #f1f5f9;
 }
+
+html {
+  min-height: 100%;
+  background-color: var(--site-background-color, #f2f4fb);
+  background-image: var(--site-background-image, none);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+body {
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  padding: clamp(1.25rem, 5vw, 3rem);
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 1rem;
+}
+
+.editor-panel {
+  margin-top: 2rem;
+  padding: 1rem;
+  border: 1px solid #dce3ed;
+  border-radius: 0.75rem;
+}
+
+.editor-panel summary {
+  cursor: pointer;
+}
+
+.editor-panel fieldset {
+  min-inline-size: 0;
+  margin: 1rem 0;
+  border: 1px solid #dce3ed;
+  border-radius: 0.5rem;
+}
+
+.editor-panel label {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.editor-panel input,
+.editor-panel textarea,
+.editor-panel select,
+#music-track {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.45rem;
+  font: inherit;
+  border: 1px solid #97a6ba;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: inherit;
+}
+
+.editor-panel input[type="text"],
+.editor-panel input:not([type]),
+.editor-panel textarea {
+  width: 100%;
+}
+
+.editor-panel input[type="color"] {
+  padding: 0.2rem;
+  min-width: 3rem;
+}
+
+.editor-panel textarea {
+  display: block;
+  resize: vertical;
+  font-family: ui-monospace, monospace;
+}
+
+.editor-panel button,
+#music-controls button {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #b9c8dc;
+  border-radius: 0.35rem;
+  background: #eef4ff;
+  color: #16365a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.editor-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#note-editor button,
+.track-fields {
+  margin: 0.65rem 0;
+}
+
+.track-fields {
+  padding: 0.55rem;
+  border: 1px solid #dce3ed;
+  border-radius: 0.35rem;
+}
+
+.track-fields button {
+  margin-top: 0.5rem;
+}
+
+#music-audio {
+  width: 100%;
+  margin-top: 0.75rem;
+}
