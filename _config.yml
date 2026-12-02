@@ -16,7 +16,7 @@ defaults:
       layout: note
 
 # Set this to the deployed Cloudflare Worker HTTPS URL to enable the homepage editor.
-editor_api_url: ""
+editor_api_url: "https://darkrea1-homepage-editor.213yyb.workers.dev"
 
 exclude:
   - worker
