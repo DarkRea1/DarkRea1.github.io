@@ -3,10 +3,11 @@ let playlist = [];
 const audio = document.querySelector("#music-audio");
 const player = document.querySelector("#music-controls");
 const select = document.querySelector("#music-track");
+const repeat = document.querySelector("#music-repeat");
 const musicStatus = document.querySelector("#music-status");
 
-function mediaUrl(address) {
-  if (!address) return "";
+export function mediaUrl(address) {
+  if (typeof address !== "string" || !address) return "";
   try {
     const url = new URL(address, window.location.origin);
     const rootRelative = address.startsWith("/") && !address.startsWith("//") &&
@@ -22,11 +23,17 @@ function mediaUrl(address) {
 function loadTrack(index, play = false) {
   audio.src = playlist[index].url;
   select.selectedIndex = index;
-  musicStatus.textContent = "";
+  showTrack();
   if (play) audio.play().catch(() => {
-    if (audio.error) return;
+    if (audio.error || audio.src !== playlist[index]?.url) return;
     musicStatus.textContent = "请点击播放按钮继续。";
   });
+}
+
+function showTrack() {
+  const index = select.selectedIndex;
+  const track = playlist[index];
+  if (track) musicStatus.textContent = `曲目 ${index + 1} / ${playlist.length} · ${track.title}`;
 }
 
 function advance(step, play) {
@@ -56,19 +63,41 @@ export function applyAppearance(settings) {
   }
   const retained = playlist.findIndex((track) => track.url === current);
   if (retained < 0) loadTrack(0);
-  else select.selectedIndex = retained;
-  musicStatus.textContent = "";
+  else {
+    select.selectedIndex = retained;
+    showTrack();
+  }
 }
 
 if (audio) {
+  const storedVolume = "homepage-music-volume";
+  try {
+    const value = localStorage.getItem(storedVolume);
+    const volume = Number(value);
+    if (value !== null && volume >= 0 && volume <= 1) audio.volume = volume;
+  } catch {
+    // Playback also works when browser preferences are unavailable.
+  }
+  audio.addEventListener("volumechange", () => {
+    try {
+      localStorage.setItem(storedVolume, String(audio.volume));
+    } catch {
+      // Keep the volume for this page.
+    }
+  });
   document.querySelector("#previous-track").addEventListener("click", () => advance(-1, !audio.paused));
   document.querySelector("#next-track").addEventListener("click", () => advance(1, !audio.paused));
   select.addEventListener("change", () => loadTrack(select.selectedIndex, !audio.paused));
+  repeat.addEventListener("change", () => { audio.loop = repeat.value === "one"; });
   audio.addEventListener("ended", () => {
-    if (select.selectedIndex < playlist.length - 1) advance(1, true);
+    if (playlist.length && (select.selectedIndex < playlist.length - 1 || repeat.value === "all")) {
+      advance(1, true);
+    }
   });
+  audio.addEventListener("playing", showTrack);
   audio.addEventListener("error", () => {
-    if (!player.hidden) musicStatus.textContent = "无法播放这首曲目。请检查音频地址。";
+    const track = playlist[select.selectedIndex];
+    if (track) musicStatus.textContent = `无法播放《${track.title}》。请检查音频直链或试试下一首。`;
   });
 }
 

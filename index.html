@@ -32,6 +32,12 @@ title: 个人主页
         <label for="music-track">曲目</label>
         <select id="music-track"></select>
         <button id="next-track" type="button" aria-label="下一首">下一首</button>
+        <label for="music-repeat">循环</label>
+        <select id="music-repeat">
+          <option value="off">关闭</option>
+          <option value="one">单曲</option>
+          <option value="all">列表</option>
+        </select>
       </div>
       <audio id="music-audio" controls preload="none"></audio>
     </div>
@@ -49,17 +55,7 @@ title: 个人主页
       {% endfor %}
     </ul>
 
-    <p><a href="{{ site.github_repository_url }}/new/{{ site.publishing_branch }}/_notes">在 GitHub 新建笔记</a></p>
-    <details>
-      <summary>新建笔记模板</summary>
-      <p>在 <code>_notes</code> 目录里新建 <code>my-note.md</code>，文件名建议使用小写英文字母、数字和连字符。复制以下模板，写完后提交到 <code>main</code>。</p>
-      <pre><code>---
-title: "笔记标题"
----
-# 笔记标题
-
-在这里写正文。</code></pre>
-    </details>
+    <p><a id="manage-notes" href="#editor">新建或编辑笔记</a></p>
   </section>
   {% include home-editor.html %}
 </main>

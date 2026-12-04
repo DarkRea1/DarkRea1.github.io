@@ -101,7 +101,8 @@ body {
 .editor-panel input,
 .editor-panel textarea,
 .editor-panel select,
-#music-track {
+#music-track,
+#music-repeat {
   box-sizing: border-box;
   max-width: 100%;
   padding: 0.45rem;
@@ -170,4 +171,27 @@ body {
 #music-audio {
   width: 100%;
   margin-top: 0.75rem;
+}
+
+.editor-help {
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+#note-preview {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24rem;
+  margin: 0.5rem 0;
+  border: 1px solid #dce3ed;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+#background-preview {
+  width: min(100%, 18rem);
+  max-height: 10rem;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+  object-fit: contain;
 }

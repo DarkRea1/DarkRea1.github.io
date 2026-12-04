@@ -5,6 +5,7 @@
     <label for="editor-password">编辑密码</label>
     <div class="editor-row">
       <input id="editor-password" type="password" autocomplete="current-password" required maxlength="240">
+      <button id="toggle-password" type="button" aria-pressed="false" aria-controls="editor-password">显示密码</button>
       <button type="submit">解锁编辑</button>
     </div>
   </form>
@@ -21,7 +22,13 @@
         <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
         <label for="note-source">Markdown 源文</label>
         <textarea id="note-source" rows="16" spellcheck="false" required></textarea>
-        <button type="submit">保存笔记</button>
+        <p class="editor-help">标题写在顶部的 <code>title</code> 一行，正文从第二条 <code>---</code> 之后开始。文件名决定文章网址。</p>
+        <div class="editor-row">
+          <button type="submit">保存并发布</button>
+          <button id="preview-note" type="button" aria-controls="note-preview" aria-expanded="false">预览 Markdown</button>
+        </div>
+        <iframe id="note-preview" title="Markdown 预览" sandbox hidden></iframe>
+        <a id="published-note" hidden>打开公开文章</a>
       </fieldset>
     </form>
 
@@ -31,11 +38,14 @@
         <label for="background-color">背景颜色</label>
         <input id="background-color" type="color">
         <label for="background-image">背景图片地址</label>
-        <input id="background-image" type="text" placeholder="https://… 或 /assets/…">
+        <input id="background-image" type="text" placeholder="https://… 或 /assets/…" maxlength="2048">
+        <button id="clear-background" type="button">移除背景图</button>
+        <img id="background-preview" alt="背景图预览" hidden>
         <h3>播放列表</h3>
         <div id="track-fields"></div>
         <button id="add-track" type="button">添加曲目</button>
         <button id="preview-appearance" type="button">预览设置</button>
+        <button id="restore-appearance" type="button">恢复已保存设置</button>
         <button type="submit">保存背景和音乐</button>
       </fieldset>
     </form>
@@ -46,6 +56,10 @@
   <div class="track-fields">
     <label>曲名<input data-track-title maxlength="120" required></label>
     <label>音频直链<input data-track-url placeholder="https://… 或 /assets/music/…" maxlength="2048" required></label>
-    <button data-remove-track type="button">移除</button>
+    <div class="editor-row">
+      <button data-move-track="up" type="button">上移</button>
+      <button data-move-track="down" type="button">下移</button>
+      <button data-remove-track type="button">移除</button>
+    </div>
   </div>
 </template>
