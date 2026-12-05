@@ -1,5 +1,6 @@
 {
-  "backgroundColor": "#f2f4fb",
+  "backgroundColor": "#7185d1",
   "backgroundImage": "",
+  "backgroundFit": "cover",
   "tracks": []
 }
