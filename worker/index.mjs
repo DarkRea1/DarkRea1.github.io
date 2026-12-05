@@ -4,6 +4,10 @@ const noteName = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const version = /^[a-f0-9]{40}$/;
 const appearancePath = "assets/site-appearance.json";
 const maxNoteSize = 256 * 1024;
+const mediaTypes = {
+  image: { folder: "backgrounds", limit: 8 * 1024 * 1024, extensions: /^(avif|gif|jpe?g|png|webp)$/i },
+  audio: { folder: "music", limit: 16 * 1024 * 1024, extensions: /^(flac|m4a|mp3|ogg|opus|wav)$/i },
+};
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -13,9 +17,13 @@ class RequestError extends Error {
 }
 
 function base64(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+  const parts = [];
+  // Use a multiple of three so only the last chunk has base64 padding.
+  const chunkSize = 12 * 1024;
+  for (let start = 0; start < bytes.length; start += chunkSize) {
+    parts.push(btoa(String.fromCharCode(...bytes.subarray(start, start + chunkSize))));
+  }
+  return parts.join("");
 }
 
 async function hasPassword(request, password) {
@@ -108,7 +116,7 @@ async function writeFile(env, path, content, sha, message) {
     method: "PUT",
     body: {
       branch: env.GITHUB_BRANCH,
-      content: base64(encoder.encode(content)),
+      content: base64(typeof content === "string" ? encoder.encode(content) : content),
       message,
       ...(sha === null ? {} : { sha }),
     },
@@ -116,7 +124,7 @@ async function writeFile(env, path, content, sha, message) {
   return { sha: result.content.sha, commit: result.commit.html_url };
 }
 
-async function readJson(request, limit) {
+async function readBytes(request, limit) {
   const reader = request.body?.getReader();
   if (!reader) throw new RequestError(400, "缺少请求内容。");
 
@@ -138,6 +146,11 @@ async function readJson(request, limit) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
+  return bytes;
+}
+
+async function readJson(request, limit) {
+  const bytes = await readBytes(request, limit);
   try {
     const data = JSON.parse(decoder.decode(bytes));
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
@@ -145,6 +158,74 @@ async function readJson(request, limit) {
   } catch {
     throw new RequestError(400, "请求格式不正确。");
   }
+}
+
+function mediaEntry(path) {
+  const name = path.split("/").at(-1);
+  return { name, url: "/" + path.split("/").map(encodeURIComponent).join("/") };
+}
+
+async function listMedia(env) {
+  const { tree, truncated } = await github(env, `git/trees/${encodeURIComponent(env.GITHUB_BRANCH)}`, {
+    query: "?recursive=1",
+  });
+  const media = { image: [], audio: [], truncated };
+  for (const entry of tree) {
+    const components = entry.path.split("/");
+    const published = components.length === 1 || ["assets", "images", "music", "audio"].includes(components[0]);
+    if (entry.type !== "blob" || entry.mode === "120000" || !entry.size ||
+        !published || components.some((part) => /^[._]/.test(part))) continue;
+    const extension = components.at(-1).match(/\.([a-z0-9]+)$/i)?.[1];
+    if (!extension) continue;
+    for (const [kind, config] of Object.entries(mediaTypes)) {
+      if (config.extensions.test(extension)) media[kind].push(mediaEntry(entry.path));
+    }
+  }
+  return media;
+}
+
+function hasMediaSignature(bytes, extension) {
+  const prefix = (text, offset = 0) => [...text].every((letter, index) => letter.charCodeAt(0) === bytes[offset + index]);
+  switch (extension) {
+    case "avif": return prefix("ftyp", 4) && (prefix("avif", 8) || prefix("avis", 8));
+    case "gif": return prefix("GIF87a") || prefix("GIF89a");
+    case "jpg":
+    case "jpeg": return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    case "png": return bytes[0] === 137 && prefix("PNG\r\n\x1a\n", 1);
+    case "webp": return prefix("RIFF") && prefix("WEBP", 8);
+    case "flac": return prefix("fLaC");
+    case "m4a": return prefix("ftyp", 4);
+    case "mp3": return prefix("ID3") || (bytes.length > 3 && bytes[0] === 255 && (bytes[1] & 224) === 224);
+    case "ogg":
+    case "opus": return prefix("OggS");
+    case "wav": return prefix("RIFF") && prefix("WAVE", 8);
+    default: return false;
+  }
+}
+
+async function uploadMedia(request, env, kind, name) {
+  const config = mediaTypes[kind];
+  const extension = name?.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+  if (!extension || !config.extensions.test(extension) || name.length > 255) {
+    throw new RequestError(400, "请选择受支持的图片或音频文件。");
+  }
+  const bytes = await readBytes(request, config.limit);
+  if (!hasMediaSignature(bytes, extension)) {
+    throw new RequestError(422, "文件内容与图片或音频格式不符。");
+  }
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const identifier = [...hash.slice(0, 12)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const stem = name.slice(0, -(extension.length + 1)).toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").slice(0, 48).replace(/^-+|-+$/g, "") || kind;
+  const path = `assets/${config.folder}/${stem}-${identifier}.${extension}`;
+  try {
+    await writeFile(env, path, bytes, null, `Upload ${kind}: ${stem}`);
+  } catch (error) {
+    if (!(error instanceof RequestError) || error.status !== 409) throw error;
+    const existing = await getContents(env, path).catch(() => null);
+    if (existing?.type !== "file" || existing.size !== bytes.length) throw error;
+  }
+  return { ...mediaEntry(path), name };
 }
 
 function validateMediaUrl(value, origin, optional = false) {
@@ -184,7 +265,12 @@ function validateAppearance(settings, origin) {
 }
 
 async function handle(request, env) {
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
+  if (pathname === "/media" && request.method === "GET") return listMedia(env);
+  const mediaUpload = pathname.match(/^\/media\/(image|audio)$/);
+  if (mediaUpload && request.method === "PUT") {
+    return uploadMedia(request, env, mediaUpload[1], searchParams.get("name"));
+  }
   if (pathname === "/notes" && request.method === "GET") {
     const files = await getContents(env, "_notes");
     return { notes: files.filter((file) => file.type === "file" && file.name.endsWith(".md"))
@@ -212,7 +298,7 @@ async function handle(request, env) {
   if (pathname === "/appearance") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, appearancePath);
-      return { settings: JSON.parse(content), sha, supportsBackgroundFit: true };
+      return { settings: JSON.parse(content), sha, supportsBackgroundFit: true, supportsMediaLibrary: true };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);

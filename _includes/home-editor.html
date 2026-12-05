@@ -16,13 +16,15 @@
   </form>
   <div id="editor-workspace" hidden>
     <button id="editor-logout" type="button">退出编辑</button>
-    <form id="note-editor">
+    <form id="note-editor" hidden>
       <fieldset>
         <legend>编辑 Markdown</legend>
         <label for="note-select">文章</label>
         <select id="note-select">
           <option value="">新建笔记</option>
         </select>
+        <label for="note-file">导入本地 Markdown</label>
+        <input id="note-file" type="file" accept=".md,.markdown,text/markdown">
         <label for="note-slug">文件名</label>
         <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
         <label for="note-source">Markdown 源文</label>
@@ -37,9 +39,9 @@
       </fieldset>
     </form>
 
-    <form id="appearance-editor">
+    <form id="appearance-editor" hidden>
       <fieldset>
-        <legend>背景和音乐</legend>
+        <legend>背景</legend>
         <label for="background-color">背景颜色</label>
         <div id="background-colors" class="color-options" role="group" aria-label="背景颜色预设">
           <button type="button" data-color="#f2f4fb" style="--swatch:#f2f4fb" aria-pressed="false" title="雾蓝" aria-label="雾蓝"></button>
@@ -51,6 +53,12 @@
         <input id="background-color" type="color">
         <label for="background-image">背景图片地址</label>
         <input id="background-image" type="text" placeholder="https://… 或 /assets/…" maxlength="2048">
+        <div id="image-library" class="media-library" hidden>
+          <label for="repo-image">从仓库选择背景图</label>
+          <select id="repo-image"><option value="">选择图片</option></select>
+          <label for="image-file">上传本地背景图</label>
+          <input id="image-file" type="file" accept=".avif,.gif,.jpg,.jpeg,.png,.webp">
+        </div>
         <div id="background-fit-settings" hidden>
           <label for="background-fit">图片显示方式</label>
           <select id="background-fit">
@@ -63,15 +71,31 @@
           <img id="background-preview" alt="背景图预览" hidden>
         </div>
         <p id="background-preview-status" class="editor-help" role="status" hidden></p>
-        <h3>播放列表</h3>
+      </fieldset>
+      <fieldset>
+        <legend>BGM 播放列表</legend>
+        <div id="audio-library" class="media-library" hidden>
+          <label for="repo-audio">从仓库选择 BGM</label>
+          <div class="editor-row">
+            <select id="repo-audio"><option value="">选择音频</option></select>
+            <button id="use-repo-audio" type="button">加入播放列表</button>
+          </div>
+          <label for="audio-file">上传本地音频</label>
+          <input id="audio-file" type="file" accept=".flac,.m4a,.mp3,.ogg,.opus,.wav">
+          <p class="editor-help">图片最大 8 MiB，音频最大 16 MiB。上传会把文件保存到公开仓库。</p>
+          <button id="refresh-media" type="button">刷新仓库素材</button>
+        </div>
+        <p id="media-availability" class="editor-help" role="status"></p>
         <div id="track-fields"></div>
         <p id="audition-status" class="editor-help" role="status" hidden></p>
         <audio id="track-audition" controls hidden preload="none"></audio>
         <button id="add-track" type="button">添加曲目</button>
+      </fieldset>
+      <div class="editor-row appearance-actions">
         <button id="preview-appearance" type="button">预览设置</button>
         <button id="restore-appearance" type="button">恢复已保存设置</button>
         <button type="submit">保存背景和音乐</button>
-      </fieldset>
+      </div>
     </form>
   </div>
 </dialog>
