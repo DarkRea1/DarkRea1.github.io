@@ -43,7 +43,8 @@ async function hasPassword(request, password) {
 async function github(env, path, { method = "GET", body, query = "" } = {}) {
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${path}${query}`, {
     method,
-    redirect: "error",
+    // Inspect redirects without forwarding the GitHub token.
+    redirect: "manual",
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN.trim()}`,
       Accept: "application/vnd.github+json",
