@@ -1,6 +1,6 @@
 ---
 title: "BangDream GBP Ranking"
-discription: "个人向的老邦 Ranking，24往下太水了，从25开始记"
+description: "个人向的老邦 Ranking，24往下太水了，从25开始记"
 ---
 # 邦 Ranking
 
@@ -216,4 +216,4 @@ Happy Happy Party 24.2 开头和进副歌的鼓点明显不是23的难度
 
 | 曲名     | 难度 | 评分 | 备注           |
 | ------------------------------ | ---- | ---- | ---------------- |
-|CATASTROPHE BANQUET|ex|||
+|CATASTROPHE BANQUET|ex|                 |                         |
