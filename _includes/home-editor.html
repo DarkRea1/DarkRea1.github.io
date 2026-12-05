@@ -1,6 +1,11 @@
-<details id="editor" class="editor-panel" data-api-url="{{ site.editor_api_url | escape }}">
-  <summary>管理主页</summary>
-  <p id="editor-status" role="status"></p>
+<dialog id="editor" class="editor-panel" aria-labelledby="editor-title" data-api-url="{{ site.editor_api_url | escape }}">
+  <div class="editor-heading">
+    <div class="editor-heading-row">
+      <h2 id="editor-title">管理主页</h2>
+      <button id="close-editor" type="button" aria-label="关闭管理主页" title="关闭">×</button>
+    </div>
+    <p id="editor-status" role="status"></p>
+  </div>
   <form id="editor-login" hidden>
     <label for="editor-password">编辑密码</label>
     <div class="editor-row">
@@ -36,13 +41,32 @@
       <fieldset>
         <legend>背景和音乐</legend>
         <label for="background-color">背景颜色</label>
+        <div id="background-colors" class="color-options" role="group" aria-label="背景颜色预设">
+          <button type="button" data-color="#f2f4fb" style="--swatch:#f2f4fb" aria-pressed="false" title="雾蓝" aria-label="雾蓝"></button>
+          <button type="button" data-color="#f6efe3" style="--swatch:#f6efe3" aria-pressed="false" title="暖沙" aria-label="暖沙"></button>
+          <button type="button" data-color="#dfece4" style="--swatch:#dfece4" aria-pressed="false" title="浅绿" aria-label="浅绿"></button>
+          <button type="button" data-color="#dce9f4" style="--swatch:#dce9f4" aria-pressed="false" title="晴蓝" aria-label="晴蓝"></button>
+          <button type="button" data-color="#eadfee" style="--swatch:#eadfee" aria-pressed="false" title="淡紫" aria-label="淡紫"></button>
+        </div>
         <input id="background-color" type="color">
         <label for="background-image">背景图片地址</label>
         <input id="background-image" type="text" placeholder="https://… 或 /assets/…" maxlength="2048">
+        <div id="background-fit-settings" hidden>
+          <label for="background-fit">图片显示方式</label>
+          <select id="background-fit">
+            <option value="cover">铺满页面</option>
+            <option value="contain">显示完整图片</option>
+          </select>
+        </div>
         <button id="clear-background" type="button">移除背景图</button>
-        <img id="background-preview" alt="背景图预览" hidden>
+        <div id="background-sample" class="background-sample">
+          <img id="background-preview" alt="背景图预览" hidden>
+        </div>
+        <p id="background-preview-status" class="editor-help" role="status" hidden></p>
         <h3>播放列表</h3>
         <div id="track-fields"></div>
+        <p id="audition-status" class="editor-help" role="status" hidden></p>
+        <audio id="track-audition" controls hidden preload="none"></audio>
         <button id="add-track" type="button">添加曲目</button>
         <button id="preview-appearance" type="button">预览设置</button>
         <button id="restore-appearance" type="button">恢复已保存设置</button>
@@ -50,13 +74,14 @@
       </fieldset>
     </form>
   </div>
-</details>
+</dialog>
 
 <template id="track-template">
   <div class="track-fields">
     <label>曲名<input data-track-title maxlength="120" required></label>
     <label>音频直链<input data-track-url placeholder="https://… 或 /assets/music/…" maxlength="2048" required></label>
     <div class="editor-row">
+      <button data-test-track type="button">试听</button>
       <button data-move-track="up" type="button">上移</button>
       <button data-move-track="down" type="button">下移</button>
       <button data-remove-track type="button">移除</button>

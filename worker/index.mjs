@@ -43,8 +43,9 @@ async function hasPassword(request, password) {
 async function github(env, path, { method = "GET", body, query = "" } = {}) {
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${path}${query}`, {
     method,
+    redirect: "error",
     headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Authorization: `Bearer ${env.GITHUB_TOKEN.trim()}`,
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json",
       "X-GitHub-Api-Version": "2022-11-28",
@@ -53,11 +54,32 @@ async function github(env, path, { method = "GET", body, query = "" } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    if (response.status === 404) throw new RequestError(404, "GitHub 找不到该文件或仓库。");
+    const requestId = response.headers.get("x-github-request-id");
+    console.warn("[editor-github]", {
+      method,
+      status: response.status,
+      requestId: requestId && /^[a-f0-9:]+$/i.test(requestId) ? requestId : undefined,
+    });
+    if (response.status === 401) {
+      throw new RequestError(502, "GitHub 拒绝了令牌（401）。请在 Cloudflare 更新有效的 GITHUB_TOKEN，再用主页密码重试。");
+    }
+    if (response.status === 429 || (response.status === 403 &&
+        (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after")))) {
+      throw new RequestError(429, "GitHub 暂时限制了请求（429/403）。请稍后重试，当前草稿会保留。");
+    }
+    if (response.status === 403) {
+      const action = method === "PUT"
+        ? "请确认令牌有 Contents: Read and write，且主分支允许提交。"
+        : "请确认细粒度令牌已授权此仓库，并有 Contents 读取权限。";
+      throw new RequestError(502, "GitHub 拒绝了仓库访问（403）。" + action);
+    }
+    if (response.status === 404) {
+      throw new RequestError(404, "GitHub 找不到文件或当前令牌无法访问（404）。请确认仓库、分支和令牌授权范围。");
+    }
     if (response.status === 409 || response.status === 422) {
       throw new RequestError(409, "保存冲突或分支规则拒绝了提交。请保留当前草稿，重新读取文件后再试。");
     }
-    throw new RequestError(502, "GitHub 请求失败。请检查令牌权限和仓库设置。");
+    throw new RequestError(502, `GitHub 请求失败（HTTP ${response.status}）。请稍后重试或查看 Worker 的 [editor-github] 日志。`);
   }
   return response.json();
 }
@@ -150,6 +172,7 @@ function validateAppearance(settings, origin) {
   return {
     backgroundColor: settings.backgroundColor,
     backgroundImage: validateMediaUrl(settings.backgroundImage, origin, true),
+    backgroundFit: settings.backgroundFit === "contain" ? "contain" : "cover",
     tracks: settings.tracks.map((track) => {
       if (typeof track?.title !== "string" || !track.title.trim() || track.title.length > 120) {
         throw new RequestError(400, "请输入曲名，长度最多 120 字符。");
@@ -188,7 +211,7 @@ async function handle(request, env) {
   if (pathname === "/appearance") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, appearancePath);
-      return { settings: JSON.parse(content), sha };
+      return { settings: JSON.parse(content), sha, supportsBackgroundFit: true };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);
@@ -216,7 +239,7 @@ export default {
     const configurationErrors = [];
     if (!env.ADMIN_PASSWORD) configurationErrors.push("ADMIN_PASSWORD missing");
     else if (env.ADMIN_PASSWORD.length < 16) configurationErrors.push("ADMIN_PASSWORD shorter than 16 characters");
-    if (!env.GITHUB_TOKEN) configurationErrors.push("GITHUB_TOKEN missing");
+    if (!env.GITHUB_TOKEN?.trim()) configurationErrors.push("GITHUB_TOKEN missing");
     if (!env.LOGIN_LIMITER) configurationErrors.push("LOGIN_LIMITER missing");
 
     if (configurationErrors.length) {

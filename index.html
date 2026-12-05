@@ -2,7 +2,8 @@
 layout: default
 title: 个人主页
 ---
-<header>
+<header class="home-header">
+  <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="管理主页" title="管理主页">⚙</button>
   <h1>{{ site.title | escape }}</h1>
   <p>上海交通大学 · 人工智能</p>
   <a href="https://github.com/DarkRea1">GitHub</a>
@@ -38,6 +39,7 @@ title: 个人主页
           <option value="one">单曲</option>
           <option value="all">列表</option>
         </select>
+        <button id="music-shuffle" type="button" aria-pressed="false">随机播放</button>
       </div>
       <audio id="music-audio" controls preload="none"></audio>
     </div>
@@ -55,8 +57,7 @@ title: 个人主页
       {% endfor %}
     </ul>
 
-    <p><a id="manage-notes" href="#editor">新建或编辑笔记</a></p>
   </section>
-  {% include home-editor.html %}
 </main>
+{% include home-editor.html %}
 <script type="module" src="{{ '/assets/editor.js' | relative_url }}"></script>
