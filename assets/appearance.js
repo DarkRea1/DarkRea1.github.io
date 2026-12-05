@@ -55,8 +55,8 @@ function advance(step, play) {
   loadTrack(shuffleOrder[next], play);
 }
 
-export function applyAppearance(settings) {
-  const image = mediaUrl(settings.backgroundImage);
+export function applyAppearance(settings, resolveMedia = mediaUrl) {
+  const image = resolveMedia(settings.backgroundImage);
   document.documentElement.style.setProperty("--site-background-color",
     colorPattern.test(settings.backgroundColor) ? settings.backgroundColor : "#f2f4fb");
   document.documentElement.style.setProperty("--site-background-image",
@@ -67,7 +67,7 @@ export function applyAppearance(settings) {
   if (!audio) return;
   const current = playlist[select.selectedIndex]?.url;
   playlist = (Array.isArray(settings.tracks) ? settings.tracks : [])
-    .map((track) => ({ title: track.title, url: mediaUrl(track.url) }))
+    .map((track) => ({ title: track.title, url: resolveMedia(track.url) }))
     .filter((track) => track.url);
   select.replaceChildren(...playlist.map((track, index) => new Option(track.title, index)));
   player.hidden = !playlist.length;

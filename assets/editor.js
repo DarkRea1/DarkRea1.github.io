@@ -3,6 +3,7 @@ import { appearanceReady, applyAppearance, mediaUrl } from "./appearance.js";
 const byId = (id) => document.getElementById(id);
 const panel = byId("editor");
 const editorTrigger = byId("open-editor");
+const styleTrigger = byId("open-style");
 const status = byId("editor-status");
 const login = byId("editor-login");
 const workspace = byId("editor-workspace");
@@ -22,6 +23,9 @@ const auditionStatus = byId("audition-status");
 const backgroundColor = byId("background-color");
 const backgroundImage = byId("background-image");
 const backgroundFit = byId("background-fit");
+const repoImage = byId("repo-image");
+const repoAudio = byId("repo-audio");
+const mediaAvailability = byId("media-availability");
 const colorPresets = [...byId("background-colors").querySelectorAll("[data-color]")];
 const targetNote = new URLSearchParams(location.search).get("edit");
 const template = '---\ntitle: "笔记标题"\n---\n# 笔记标题\n\n';
@@ -36,6 +40,10 @@ let appearanceSha = null;
 let savedAppearance;
 let markdownParser;
 let previewTimer;
+let mode = "notes";
+let supportsMediaLibrary = false;
+let mediaLoaded = false;
+const localMedia = new Map();
 
 function setupUrl(config) {
   try {
@@ -58,17 +66,18 @@ class EditorError extends Error {
 }
 
 async function api(path, data) {
+  const binary = data instanceof Blob;
   const response = await fetch(apiUrl + path, {
     method: data === undefined ? "GET" : "PUT",
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(binary ? 90000 : 15000),
     headers: {
       Authorization: `Bearer ${credential}`,
-      ...(data === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(data === undefined ? {} : { "Content-Type": binary ? "application/octet-stream" : "application/json" }),
     },
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body: binary || data === undefined ? data : JSON.stringify(data),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -92,7 +101,7 @@ function showLogin() {
 async function run(action, { focus } = {}) {
   if (busy) return;
   busy = true;
-  const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset"), byId("editor-logout")];
+  const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset, .appearance-actions button"), byId("editor-logout")];
   fields.forEach((field) => { field.disabled = true; });
   status.removeAttribute("data-error");
   status.textContent = "处理中…";
@@ -163,13 +172,13 @@ async function renderNotePreview() {
 function addTrack(track = { title: "", url: "" }) {
   if (trackFields.children.length >= 20) {
     status.textContent = "播放列表最多可添加 20 首曲目。";
-    return;
+    return false;
   }
   const row = byId("track-template").content.firstElementChild.cloneNode(true);
   row.querySelector("[data-track-title]").value = track.title;
   row.querySelector("[data-track-url]").value = track.url;
   row.querySelector("[data-test-track]").addEventListener("click", () => {
-    const url = mediaUrl(row.querySelector("[data-track-url]").value.trim());
+    const url = previewUrl(row.querySelector("[data-track-url]").value.trim());
     auditionStatus.hidden = false;
     if (!url) {
       auditionStatus.textContent = "请先填写可直接播放的 HTTPS 或站内音频地址。";
@@ -197,6 +206,74 @@ function addTrack(track = { title: "", url: "" }) {
     event.currentTarget.focus();
   });
   trackFields.append(row);
+  return true;
+}
+
+function previewUrl(url) {
+  return localMedia.get(url) || mediaUrl(url);
+}
+
+function clearLocalMedia() {
+  for (const url of localMedia.values()) URL.revokeObjectURL(url);
+  localMedia.clear();
+}
+
+function addMediaOption(select, item) {
+  const label = item.name.replace(/-[a-f0-9]{24}(?=\.)/, "");
+  const existing = [...select.options].find((option) => option.value === item.url);
+  if (existing) return existing;
+  const option = new Option(label, item.url);
+  option.title = item.url;
+  select.add(option);
+  return option;
+}
+
+async function refreshMedia() {
+  const media = await api("/media");
+  repoImage.replaceChildren(new Option("选择图片", ""));
+  repoAudio.replaceChildren(new Option("选择音频", ""));
+  media.image.forEach((item) => addMediaOption(repoImage, item));
+  media.audio.forEach((item) => addMediaOption(repoAudio, item));
+  repoImage.value = backgroundImage.value;
+  if (repoImage.selectedIndex < 0) repoImage.selectedIndex = 0;
+  mediaLoaded = true;
+  mediaAvailability.textContent = media.truncated
+    ? "仓库素材较多，当前仅显示部分结果。"
+    : `仓库素材：${media.image.length} 张图片，${media.audio.length} 首音频。`;
+}
+
+function addSelectedAudio(url, name) {
+  if (readAppearanceInputs().tracks.some((track) => track.url === url)) {
+    status.textContent = "这首音频已在播放列表里。";
+    return false;
+  }
+  return addTrack({ url, title: name.replace(/\.[^.]+$/, "").slice(0, 120) });
+}
+
+function uploadFile(input, kind, maximumMiB) {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (!file.size || file.size > maximumMiB * 1024 * 1024) {
+    status.textContent = `请选择不超过 ${maximumMiB} MiB 的${kind === "image" ? "图片" : "音频"}。`;
+    return;
+  }
+  run(async () => {
+    const result = await api(`/media/${kind}?name=${encodeURIComponent(file.name)}`, file);
+    const existing = localMedia.get(result.url);
+    if (existing) URL.revokeObjectURL(existing);
+    localMedia.set(result.url, URL.createObjectURL(file));
+    if (kind === "image") {
+      addMediaOption(repoImage, result);
+      backgroundImage.value = result.url;
+      showBackgroundPreview();
+    } else {
+      addMediaOption(repoAudio, result);
+      repoAudio.value = result.url;
+      if (!addSelectedAudio(result.url, result.name)) return;
+    }
+    status.textContent = "素材已上传到仓库。保存背景和音乐后，访客可在站点部署完成时使用。";
+  });
 }
 
 function readAppearanceInputs() {
@@ -215,7 +292,9 @@ function showBackgroundPreview() {
   const sample = byId("background-sample");
   const preview = byId("background-preview");
   const address = backgroundImage.value.trim();
-  const path = mediaUrl(address);
+  const path = previewUrl(address);
+  repoImage.value = address;
+  if (repoImage.selectedIndex < 0) repoImage.selectedIndex = 0;
   sample.style.backgroundColor = backgroundColor.value;
   sample.style.setProperty("--sample-fit", backgroundFit.value);
   colorPresets.forEach((button) => {
@@ -262,10 +341,22 @@ function validatedAppearance() {
   return settings;
 }
 
-function openEditor() {
+function openEditor(view = "notes") {
+  mode = view;
+  const style = mode === "style";
+  byId("editor-title").textContent = style ? "风格自定义" : "编辑笔记";
+  appearanceEditor.hidden = !style;
+  noteEditor.hidden = style;
+  if (!busy) {
+    status.textContent = apiUrl ? "" : "编辑服务尚未启用。";
+    status.removeAttribute("data-error");
+  }
   if (!panel.open) panel.showModal();
   if (!login.hidden) passwordInput.focus();
-  else if (!workspace.hidden) noteSelect.focus();
+  else if (!workspace.hidden) {
+    (style ? backgroundColor : noteSelect).focus();
+    if (style && supportsMediaLibrary && !mediaLoaded) run(refreshMedia);
+  }
 }
 
 function clearAudition() {
@@ -276,11 +367,12 @@ function clearAudition() {
   auditionStatus.hidden = true;
 }
 
-editorTrigger.addEventListener("click", openEditor);
+editorTrigger.addEventListener("click", () => openEditor("notes"));
+styleTrigger.addEventListener("click", () => openEditor("style"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   clearAudition();
-  editorTrigger.focus({ preventScroll: true });
+  (mode === "style" ? styleTrigger : editorTrigger).focus({ preventScroll: true });
 });
 
 if (!apiUrl) {
@@ -318,18 +410,23 @@ if (!apiUrl) {
             tracks: appearance.settings.tracks,
           };
           byId("background-fit-settings").hidden = appearance.supportsBackgroundFit !== true;
+          supportsMediaLibrary = appearance.supportsMediaLibrary === true;
+          byId("image-library").hidden = !supportsMediaLibrary;
+          byId("audio-library").hidden = !supportsMediaLibrary;
+          mediaAvailability.textContent = supportsMediaLibrary ? "" : "仓库素材选择与上传需要新版 Cloudflare Worker。";
           appearanceSha = appearance.sha;
           showAppearanceInputs(savedAppearance);
         }
         unlocked = true;
         workspace.hidden = false;
         login.hidden = true;
-        status.textContent = "已登录。可以在本页编辑笔记、背景和播放列表。";
+        status.textContent = "已登录。";
       } catch (error) {
         credential = "";
         throw error;
       }
-    }, { focus: noteSelect });
+      if (mode === "style" && supportsMediaLibrary && !mediaLoaded) await refreshMedia();
+    }, { focus: mode === "style" ? backgroundColor : noteSelect });
   });
 
   byId("editor-logout").addEventListener("click", () => {
@@ -339,6 +436,8 @@ if (!apiUrl) {
     loadNote("");
     trackFields.replaceChildren();
     clearAudition();
+    clearLocalMedia();
+    mediaLoaded = false;
     if (savedAppearance) applyAppearance(savedAppearance);
     savedAppearance = undefined;
     appearanceSha = null;
@@ -360,6 +459,40 @@ if (!apiUrl) {
       await loadNote(slug);
       status.textContent = slug ? `已载入 ${slug}.md。` : "请输入新笔记的文件名和正文。";
     });
+  });
+
+  byId("note-file").addEventListener("change", (event) => {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (!/\.(md|markdown)$/i.test(file.name) || !file.size || file.size > 256 * 1024) {
+      status.textContent = "请选择不超过 256 KiB 的 Markdown 文件。";
+      return;
+    }
+    if (noteDirty() && !confirm("导入会替换当前没有保存的内容。继续吗？")) return;
+    run(async () => {
+      let source;
+      try {
+        source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      } catch {
+        throw new Error("此文件不是 UTF-8 编码的 Markdown。");
+      }
+      const baseName = file.name.replace(/\.(md|markdown)$/i, "");
+      const frontMatter = source.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+      const title = JSON.stringify(baseName);
+      if (!frontMatter) source = `---\ntitle: ${title}\n---\n\n${source}`;
+      else if (!/^title:[ \t]*\S/m.test(frontMatter[1])) {
+        source = source.replace(/^---[ \t]*\r?\n/, `---\ntitle: ${title}\n`);
+      }
+      const slug = baseName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-+|-+$/g, "");
+      if (!openNote && slug && ![...noteSelect.options].some((option) => option.value === slug)) {
+        noteSlug.value = slug;
+      }
+      noteSource.value = source;
+      hideNotePreview();
+      status.textContent = "Markdown 已导入。检查文件名和正文后，可保存并发布。";
+    }, { focus: noteSource });
   });
 
   previewButton.addEventListener("click", () => {
@@ -412,6 +545,20 @@ if (!apiUrl) {
   });
 
   byId("add-track").addEventListener("click", () => addTrack());
+  repoImage.addEventListener("change", () => {
+    if (!repoImage.value) return;
+    backgroundImage.value = repoImage.value;
+    showBackgroundPreview();
+  });
+  byId("use-repo-audio").addEventListener("click", () => {
+    if (repoAudio.value) addSelectedAudio(repoAudio.value, repoAudio.selectedOptions[0].text);
+  });
+  byId("image-file").addEventListener("change", (event) => uploadFile(event.currentTarget, "image", 8));
+  byId("audio-file").addEventListener("change", (event) => uploadFile(event.currentTarget, "audio", 16));
+  byId("refresh-media").addEventListener("click", () => run(async () => {
+    await refreshMedia();
+    status.textContent = "已刷新仓库素材。";
+  }));
   backgroundColor.addEventListener("input", showBackgroundPreview);
   backgroundImage.addEventListener("change", showBackgroundPreview);
   backgroundFit.addEventListener("change", showBackgroundPreview);
@@ -440,7 +587,7 @@ if (!apiUrl) {
     if (!settings) return;
     run(async () => {
       await appearanceReady;
-      applyAppearance(settings);
+      applyAppearance(settings, previewUrl);
       showBackgroundPreview();
       status.textContent = "已预览背景和播放列表。预览尚未发布。";
     });
@@ -458,11 +605,12 @@ if (!apiUrl) {
       appearanceSha = result.sha;
       savedAppearance = settings;
       await appearanceReady;
-      applyAppearance(settings);
+      applyAppearance(settings, previewUrl);
       showBackgroundPreview();
       status.textContent = "背景和音乐已保存，站点部署后对访客生效。";
     });
   });
 }
 
-if (location.hash === "#editor" || targetNote) openEditor();
+if (location.hash === "#style") openEditor("style");
+else if (location.hash === "#editor" || targetNote) openEditor("notes");
