@@ -213,7 +213,14 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
-    if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 16 || !env.GITHUB_TOKEN || !env.LOGIN_LIMITER) {
+    const configurationErrors = [];
+    if (!env.ADMIN_PASSWORD) configurationErrors.push("ADMIN_PASSWORD missing");
+    else if (env.ADMIN_PASSWORD.length < 16) configurationErrors.push("ADMIN_PASSWORD shorter than 16 characters");
+    if (!env.GITHUB_TOKEN) configurationErrors.push("GITHUB_TOKEN missing");
+    if (!env.LOGIN_LIMITER) configurationErrors.push("LOGIN_LIMITER missing");
+
+    if (configurationErrors.length) {
+      console.warn("[editor-config] " + configurationErrors.join(", "));
       return respond({ error: "编辑服务尚未配置完成。" }, 503);
     }
     try {
