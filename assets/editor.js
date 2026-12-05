@@ -1,4 +1,5 @@
 import { appearanceReady, applyAppearance, mediaUrl } from "./appearance.js";
+import { frontMatter, markdownContinuation } from "./markdown-editing.js";
 
 const byId = (id) => document.getElementById(id);
 const panel = byId("editor");
@@ -14,7 +15,10 @@ const noteSlug = byId("note-slug");
 const noteSource = byId("note-source");
 const noteEditor = byId("note-editor");
 const notePreview = byId("note-preview");
+const notePreviewPane = byId("note-preview-pane");
+const notePreviewError = byId("note-preview-error");
 const previewButton = byId("preview-note");
+const smartNotes = byId("note-smart");
 const publishedNote = byId("published-note");
 const appearanceEditor = byId("appearance-editor");
 const trackFields = byId("track-fields");
@@ -124,12 +128,15 @@ async function run(action, { focus } = {}) {
   }
 }
 
-function hideNotePreview() {
+function scheduleNotePreview(delay = 0) {
   clearTimeout(previewTimer);
-  notePreview.hidden = true;
-  notePreview.removeAttribute("srcdoc");
-  previewButton.setAttribute("aria-expanded", "false");
-  previewButton.textContent = "预览 Markdown";
+  if (!panel.open || mode !== "notes" || workspace.hidden || notePreviewPane.hidden) return;
+  previewTimer = setTimeout(() => {
+    renderNotePreview().catch(() => {
+      notePreviewError.hidden = false;
+      notePreviewError.textContent = "Markdown 预览加载失败，可以关闭后重新打开预览。";
+    });
+  }, delay);
 }
 
 async function loadNote(slug) {
@@ -142,7 +149,7 @@ async function loadNote(slug) {
   noteSlug.readOnly = Boolean(slug);
   noteSource.value = file.content;
   publishedNote.hidden = true;
-  hideNotePreview();
+  scheduleNotePreview();
 }
 
 function noteDirty() {
@@ -162,10 +169,12 @@ function getMarkdownParser() {
 
 async function renderNotePreview() {
   const markdown = await getMarkdownParser();
-  const body = noteSource.value.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "");
+  if (!panel.open || mode !== "notes" || workspace.hidden || notePreviewPane.hidden) return;
+  const body = noteSource.value.replace(frontMatter, "");
+  notePreviewError.hidden = true;
   notePreview.srcdoc = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">
-<style>body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;padding:.25rem .8rem;overflow-wrap:anywhere}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
+<style>body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
 <main>${markdown.render(body)}</main></html>`;
 }
 
@@ -343,6 +352,7 @@ function validatedAppearance() {
 
 function openEditor(view = "notes") {
   mode = view;
+  panel.dataset.mode = mode;
   const style = mode === "style";
   byId("editor-title").textContent = style ? "风格自定义" : "编辑笔记";
   appearanceEditor.hidden = !style;
@@ -357,6 +367,7 @@ function openEditor(view = "notes") {
     (style ? backgroundColor : noteSelect).focus();
     if (style && supportsMediaLibrary && !mediaLoaded) run(refreshMedia);
   }
+  scheduleNotePreview();
 }
 
 function clearAudition() {
@@ -421,6 +432,7 @@ if (!apiUrl) {
         workspace.hidden = false;
         login.hidden = true;
         status.textContent = "已登录。";
+        scheduleNotePreview();
       } catch (error) {
         credential = "";
         throw error;
@@ -490,36 +502,42 @@ if (!apiUrl) {
         noteSlug.value = slug;
       }
       noteSource.value = source;
-      hideNotePreview();
+      scheduleNotePreview();
       status.textContent = "Markdown 已导入。检查文件名和正文后，可保存并发布。";
     }, { focus: noteSource });
   });
 
   previewButton.addEventListener("click", () => {
-    if (!notePreview.hidden) {
-      hideNotePreview();
-      return;
-    }
-    run(async () => {
-      await renderNotePreview();
-      notePreview.hidden = false;
-      previewButton.setAttribute("aria-expanded", "true");
-      previewButton.textContent = "关闭预览";
-      status.textContent = "已生成 Markdown 预览。";
-    });
+    const visible = notePreviewPane.hidden;
+    notePreviewPane.hidden = !visible;
+    previewButton.setAttribute("aria-expanded", String(visible));
+    previewButton.textContent = visible ? "关闭预览" : "打开预览";
+    scheduleNotePreview();
   });
 
-  noteSource.addEventListener("input", () => {
-    if (notePreview.hidden) return;
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(renderNotePreview, 180);
-  });
+  noteSource.addEventListener("input", () => scheduleNotePreview(180));
 
   noteSource.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       if (!busy) noteEditor.requestSubmit();
+      return;
     }
+    if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+        event.isComposing || event.keyCode === 229 || !smartNotes.checked ||
+        noteSource.selectionStart !== noteSource.selectionEnd) return;
+    const change = markdownContinuation(noteSource.value, noteSource.selectionStart);
+    if (!change) return;
+    event.preventDefault();
+    noteSource.setSelectionRange(change.start, change.end);
+    // Native insertion keeps the completion in the browser's undo history.
+    const command = change.text ? "insertText" : "delete";
+    if (!document.execCommand(command, false, change.text)) {
+      noteSource.setRangeText(change.text, change.start, change.end);
+      scheduleNotePreview(180);
+    }
+    const caret = change.start + change.caret;
+    noteSource.setSelectionRange(caret, caret);
   });
 
   noteEditor.addEventListener("submit", (event) => {

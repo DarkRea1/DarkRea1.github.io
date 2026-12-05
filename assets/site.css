@@ -245,6 +245,10 @@ html:has(.editor-panel[open]) {
   background: linear-gradient(155deg, #fcfdfff5, #edf4fff0);
 }
 
+.editor-panel[data-mode="notes"] {
+  width: min(72rem, calc(100% - 1rem));
+}
+
 .editor-panel::backdrop {
   background: #17213a4f;
   -webkit-backdrop-filter: blur(9px);
@@ -385,14 +389,59 @@ html:has(.editor-panel[open]) {
   font-size: 0.9rem;
 }
 
+.markdown-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+  margin-top: 0.65rem;
+}
+
+.markdown-pane {
+  min-width: 0;
+}
+
+.markdown-pane label,
+.markdown-pane h3 {
+  display: block;
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+}
+
+.editor-panel .markdown-smart-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.45rem;
+}
+
+.markdown-pane #note-source,
 #note-preview {
   box-sizing: border-box;
   width: 100%;
-  min-height: 24rem;
-  margin: 0.5rem 0;
+  height: clamp(19rem, 52vh, 40rem);
+  resize: none;
+}
+
+#note-preview {
+  display: block;
   border: 1px solid #c9d8ea;
   border-radius: 0.75rem;
   background: #fff;
+}
+
+#note-preview-error {
+  margin: 0 0 0.35rem;
+  color: #9a3412;
+}
+
+@media (min-width: 800px) {
+  .markdown-panes:has(#note-preview-pane:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .color-options {

@@ -27,14 +27,23 @@
         <input id="note-file" type="file" accept=".md,.markdown,text/markdown">
         <label for="note-slug">文件名</label>
         <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
-        <label for="note-source">Markdown 源文</label>
-        <textarea id="note-source" rows="16" spellcheck="false" required></textarea>
-        <p class="editor-help">标题写在顶部的 <code>title</code> 一行，正文从第二条 <code>---</code> 之后开始。文件名决定文章网址。</p>
         <div class="editor-row">
           <button type="submit">保存并发布</button>
-          <button id="preview-note" type="button" aria-controls="note-preview" aria-expanded="false">预览 Markdown</button>
+          <button id="preview-note" type="button" aria-controls="note-preview-pane" aria-expanded="true">关闭预览</button>
+          <label class="markdown-smart-toggle"><input id="note-smart" type="checkbox" checked> 自动补齐</label>
         </div>
-        <iframe id="note-preview" title="Markdown 预览" sandbox hidden></iframe>
+        <div class="markdown-panes">
+          <div class="markdown-pane">
+            <label for="note-source">Markdown 源码</label>
+            <textarea id="note-source" rows="16" spellcheck="false" aria-describedby="note-edit-help" required></textarea>
+          </div>
+          <section id="note-preview-pane" class="markdown-pane" aria-labelledby="note-preview-title">
+            <h3 id="note-preview-title">实时预览</h3>
+            <p id="note-preview-error" role="status" hidden></p>
+            <iframe id="note-preview" title="Markdown 实时预览" sandbox></iframe>
+          </section>
+        </div>
+        <p id="note-edit-help" class="editor-help">Enter 自动续写表格和列表，Shift + Enter 普通换行。标题写在顶部的 <code>title</code> 一行。</p>
         <a id="published-note" hidden>打开公开文章</a>
       </fieldset>
     </form>
