@@ -2,6 +2,7 @@ import { appearanceReady, applyAppearance, mediaUrl } from "./appearance.js";
 
 const byId = (id) => document.getElementById(id);
 const panel = byId("editor");
+const editorTrigger = byId("open-editor");
 const status = byId("editor-status");
 const login = byId("editor-login");
 const workspace = byId("editor-workspace");
@@ -16,6 +17,12 @@ const previewButton = byId("preview-note");
 const publishedNote = byId("published-note");
 const appearanceEditor = byId("appearance-editor");
 const trackFields = byId("track-fields");
+const audition = byId("track-audition");
+const auditionStatus = byId("audition-status");
+const backgroundColor = byId("background-color");
+const backgroundImage = byId("background-image");
+const backgroundFit = byId("background-fit");
+const colorPresets = [...byId("background-colors").querySelectorAll("[data-color]")];
 const targetNote = new URLSearchParams(location.search).get("edit");
 const template = '---\ntitle: "笔记标题"\n---\n# 笔记标题\n\n';
 
@@ -65,9 +72,12 @@ async function api(path, data) {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = response.status === 503
+    let message = response.status === 503
       ? "编辑服务尚未配置完成。请检查 Cloudflare 中的 ADMIN_PASSWORD 和 GITHUB_TOKEN。"
       : result.error || "编辑服务请求失败。";
+    if (message === "GitHub 请求失败。请检查令牌权限和仓库设置。") {
+      message = "主页密码已通过验证，但连接 GitHub 仓库失败。请更新编辑服务后重试，界面会显示具体原因。";
+    }
     throw new EditorError(response.status, message);
   }
   return result;
@@ -84,10 +94,12 @@ async function run(action, { focus } = {}) {
   busy = true;
   const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset"), byId("editor-logout")];
   fields.forEach((field) => { field.disabled = true; });
+  status.removeAttribute("data-error");
   status.textContent = "处理中…";
   try {
     await action();
   } catch (error) {
+    status.setAttribute("data-error", "");
     status.textContent = error.name === "TimeoutError" || error instanceof TypeError
       ? "编辑服务连接失败或超时。请稍后重试。"
       : error.message;
@@ -99,7 +111,7 @@ async function run(action, { focus } = {}) {
   } finally {
     fields.forEach((field) => { field.disabled = false; });
     busy = false;
-    if (focus && !focus.closest("[hidden]")) focus.focus();
+    if (panel.open && focus && !focus.closest("[hidden]")) focus.focus();
   }
 }
 
@@ -156,6 +168,23 @@ function addTrack(track = { title: "", url: "" }) {
   const row = byId("track-template").content.firstElementChild.cloneNode(true);
   row.querySelector("[data-track-title]").value = track.title;
   row.querySelector("[data-track-url]").value = track.url;
+  row.querySelector("[data-test-track]").addEventListener("click", () => {
+    const url = mediaUrl(row.querySelector("[data-track-url]").value.trim());
+    auditionStatus.hidden = false;
+    if (!url) {
+      auditionStatus.textContent = "请先填写可直接播放的 HTTPS 或站内音频地址。";
+      return;
+    }
+    byId("music-audio").pause();
+    audition.src = url;
+    audition.hidden = false;
+    auditionStatus.textContent = "试听 · " + (row.querySelector("[data-track-title]").value.trim() || "未命名曲目");
+    audition.play().catch((error) => {
+      if (error.name !== "AbortError" && audition.src === url) {
+        auditionStatus.textContent = "试听未能播放，请检查音频直链或点击播放器的播放键。";
+      }
+    });
+  });
   row.querySelector("[data-remove-track]").addEventListener("click", () => row.remove());
   row.querySelector('[data-move-track="up"]').addEventListener("click", (event) => {
     const previous = row.previousElementSibling;
@@ -172,8 +201,9 @@ function addTrack(track = { title: "", url: "" }) {
 
 function readAppearanceInputs() {
   return {
-    backgroundColor: byId("background-color").value,
-    backgroundImage: byId("background-image").value.trim(),
+    backgroundColor: backgroundColor.value,
+    backgroundImage: backgroundImage.value.trim(),
+    backgroundFit: backgroundFit.value,
     tracks: Array.from(trackFields.children, (row) => ({
       title: row.querySelector("[data-track-title]").value.trim(),
       url: row.querySelector("[data-track-url]").value.trim(),
@@ -181,18 +211,34 @@ function readAppearanceInputs() {
   };
 }
 
-function showBackgroundPreview(address) {
+function showBackgroundPreview() {
+  const sample = byId("background-sample");
   const preview = byId("background-preview");
+  const address = backgroundImage.value.trim();
   const path = mediaUrl(address);
+  sample.style.backgroundColor = backgroundColor.value;
+  sample.style.setProperty("--sample-fit", backgroundFit.value);
+  colorPresets.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.color === backgroundColor.value));
+  });
+  const feedback = byId("background-preview-status");
+  feedback.hidden = !address || Boolean(path);
+  feedback.textContent = feedback.hidden ? "" : "请输入 HTTPS 图片直链或站内路径。";
   preview.hidden = !path;
-  if (path) preview.src = path;
-  else preview.removeAttribute("src");
+  if (!path) preview.removeAttribute("src");
+  else if (preview.src !== path) preview.src = path;
+  else if (preview.complete && !preview.naturalWidth) {
+    preview.hidden = true;
+    feedback.hidden = false;
+    feedback.textContent = "背景图加载失败，请检查图片直链。";
+  }
 }
 
 function showAppearanceInputs(settings) {
-  byId("background-color").value = settings.backgroundColor;
-  byId("background-image").value = settings.backgroundImage;
-  showBackgroundPreview(settings.backgroundImage);
+  backgroundColor.value = settings.backgroundColor;
+  backgroundImage.value = settings.backgroundImage;
+  backgroundFit.value = settings.backgroundFit;
+  showBackgroundPreview();
   trackFields.replaceChildren();
   settings.tracks.forEach(addTrack);
 }
@@ -216,11 +262,26 @@ function validatedAppearance() {
   return settings;
 }
 
-byId("manage-notes").addEventListener("click", () => {
-  panel.open = true;
+function openEditor() {
+  if (!panel.open) panel.showModal();
   if (!login.hidden) passwordInput.focus();
+  else if (!workspace.hidden) noteSelect.focus();
+}
+
+function clearAudition() {
+  audition.pause();
+  audition.removeAttribute("src");
+  audition.load();
+  audition.hidden = true;
+  auditionStatus.hidden = true;
+}
+
+editorTrigger.addEventListener("click", openEditor);
+byId("close-editor").addEventListener("click", () => panel.close());
+panel.addEventListener("close", () => {
+  clearAudition();
+  editorTrigger.focus({ preventScroll: true });
 });
-if (location.hash === "#editor" || targetNote) panel.open = true;
 
 if (!apiUrl) {
   status.textContent = "编辑服务尚未启用。";
@@ -250,7 +311,13 @@ if (!apiUrl) {
           noteSelect.replaceChildren(new Option("新建笔记", ""),
             ...notes.map((note) => new Option(note + ".md", note)));
           await loadNote(notes.includes(targetNote) ? targetNote : "");
-          savedAppearance = appearance.settings;
+          savedAppearance = {
+            backgroundColor: appearance.settings.backgroundColor,
+            backgroundImage: appearance.settings.backgroundImage,
+            backgroundFit: appearance.settings.backgroundFit === "contain" ? "contain" : "cover",
+            tracks: appearance.settings.tracks,
+          };
+          byId("background-fit-settings").hidden = appearance.supportsBackgroundFit !== true;
           appearanceSha = appearance.sha;
           showAppearanceInputs(savedAppearance);
         }
@@ -271,7 +338,7 @@ if (!apiUrl) {
     unlocked = false;
     loadNote("");
     trackFields.replaceChildren();
-    showBackgroundPreview("");
+    clearAudition();
     if (savedAppearance) applyAppearance(savedAppearance);
     savedAppearance = undefined;
     appearanceSha = null;
@@ -345,11 +412,25 @@ if (!apiUrl) {
   });
 
   byId("add-track").addEventListener("click", () => addTrack());
+  backgroundColor.addEventListener("input", showBackgroundPreview);
+  backgroundImage.addEventListener("change", showBackgroundPreview);
+  backgroundFit.addEventListener("change", showBackgroundPreview);
+  byId("background-preview").addEventListener("error", () => {
+    const feedback = byId("background-preview-status");
+    feedback.hidden = false;
+    feedback.textContent = "背景图加载失败，请检查图片直链。";
+    byId("background-preview").hidden = true;
+  });
+  colorPresets.forEach((button) => button.addEventListener("click", () => {
+    backgroundColor.value = button.dataset.color;
+    showBackgroundPreview();
+  }));
   byId("clear-background").addEventListener("click", () => {
-    byId("background-image").value = "";
-    showBackgroundPreview("");
+    backgroundImage.value = "";
+    showBackgroundPreview();
   });
   byId("restore-appearance").addEventListener("click", () => {
+    clearAudition();
     showAppearanceInputs(savedAppearance);
     applyAppearance(savedAppearance);
     status.textContent = "已恢复上次保存的背景和播放列表。";
@@ -360,7 +441,7 @@ if (!apiUrl) {
     run(async () => {
       await appearanceReady;
       applyAppearance(settings);
-      showBackgroundPreview(settings.backgroundImage);
+      showBackgroundPreview();
       status.textContent = "已预览背景和播放列表。预览尚未发布。";
     });
   });
@@ -378,8 +459,10 @@ if (!apiUrl) {
       savedAppearance = settings;
       await appearanceReady;
       applyAppearance(settings);
-      showBackgroundPreview(settings.backgroundImage);
+      showBackgroundPreview();
       status.textContent = "背景和音乐已保存，站点部署后对访客生效。";
     });
   });
 }
+
+if (location.hash === "#editor" || targetNote) openEditor();

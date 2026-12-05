@@ -1,9 +1,11 @@
 const colorPattern = /^#[a-f0-9]{6}$/i;
 let playlist = [];
+let shuffleOrder = [];
 const audio = document.querySelector("#music-audio");
 const player = document.querySelector("#music-controls");
 const select = document.querySelector("#music-track");
 const repeat = document.querySelector("#music-repeat");
+const shuffle = document.querySelector("#music-shuffle");
 const musicStatus = document.querySelector("#music-status");
 
 export function mediaUrl(address) {
@@ -36,9 +38,21 @@ function showTrack() {
   if (track) musicStatus.textContent = `曲目 ${index + 1} / ${playlist.length} · ${track.title}`;
 }
 
+function playbackOrder(first) {
+  shuffleOrder = playlist.map((_, index) => index);
+  if (shuffle.getAttribute("aria-pressed") !== "true" || !playlist.length) return;
+  shuffleOrder.splice(first, 1);
+  for (let index = shuffleOrder.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [shuffleOrder[index], shuffleOrder[other]] = [shuffleOrder[other], shuffleOrder[index]];
+  }
+  shuffleOrder.unshift(first);
+}
+
 function advance(step, play) {
-  const index = (select.selectedIndex + step + playlist.length) % playlist.length;
-  loadTrack(index, play);
+  const position = shuffleOrder.indexOf(select.selectedIndex);
+  const next = (position + step + shuffleOrder.length) % shuffleOrder.length;
+  loadTrack(shuffleOrder[next], play);
 }
 
 export function applyAppearance(settings) {
@@ -47,6 +61,8 @@ export function applyAppearance(settings) {
     colorPattern.test(settings.backgroundColor) ? settings.backgroundColor : "#f2f4fb");
   document.documentElement.style.setProperty("--site-background-image",
     image ? `url(${JSON.stringify(image)})` : "none");
+  document.documentElement.style.setProperty("--site-background-fit",
+    settings.backgroundFit === "contain" ? "contain" : "cover");
 
   if (!audio) return;
   const current = playlist[select.selectedIndex]?.url;
@@ -56,12 +72,14 @@ export function applyAppearance(settings) {
   select.replaceChildren(...playlist.map((track, index) => new Option(track.title, index)));
   player.hidden = !playlist.length;
   if (!playlist.length) {
+    shuffleOrder = [];
     audio.removeAttribute("src");
     audio.load();
     musicStatus.textContent = "暂未添加曲目。";
     return;
   }
   const retained = playlist.findIndex((track) => track.url === current);
+  playbackOrder(Math.max(retained, 0));
   if (retained < 0) loadTrack(0);
   else {
     select.selectedIndex = retained;
@@ -87,10 +105,19 @@ if (audio) {
   });
   document.querySelector("#previous-track").addEventListener("click", () => advance(-1, !audio.paused));
   document.querySelector("#next-track").addEventListener("click", () => advance(1, !audio.paused));
-  select.addEventListener("change", () => loadTrack(select.selectedIndex, !audio.paused));
+  select.addEventListener("change", () => {
+    playbackOrder(select.selectedIndex);
+    loadTrack(select.selectedIndex, !audio.paused);
+  });
+  shuffle.addEventListener("click", () => {
+    const enabled = shuffle.getAttribute("aria-pressed") !== "true";
+    shuffle.setAttribute("aria-pressed", String(enabled));
+    playbackOrder(select.selectedIndex);
+  });
   repeat.addEventListener("change", () => { audio.loop = repeat.value === "one"; });
   audio.addEventListener("ended", () => {
-    if (playlist.length && (select.selectedIndex < playlist.length - 1 || repeat.value === "all")) {
+    const position = shuffleOrder.indexOf(select.selectedIndex);
+    if (playlist.length && (position < shuffleOrder.length - 1 || repeat.value === "all")) {
       advance(1, true);
     }
   });
