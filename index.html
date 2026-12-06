@@ -5,11 +5,11 @@ title: 个人主页
 {% assign homepage = site.data.homepage %}
 <header class="home-header">
   <div class="home-tools">
-    <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor">风格自定义</button>
+    <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="风格自定义" title="风格自定义">⚙︎</button>
     <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记">✎</button>
   </div>
   <h1 id="profile-title">{{ homepage.title | escape }}</h1>
-  <p id="profile-intro"{% if homepage.intro == "" %} hidden{% endif %}>{{ homepage.intro | escape }}</p>
+  <div id="profile-intro" class="profile-intro home-markdown" data-home-markdown{% if homepage.intro == "" %} hidden{% endif %}>{{ homepage.intro | escape }}</div>
   <a id="profile-github" class="profile-link" href="{{ homepage.githubUrl | escape }}"{% if homepage.githubUrl == "" %} hidden{% endif %}>GitHub</a>
 </header>
 
@@ -20,7 +20,7 @@ title: 个人主页
     {% for project in homepage.projects %}
     <article>
       <h3>{% if project.url != "" %}<a href="{{ project.url | escape }}">{{ project.title | escape }}</a>{% else %}{{ project.title | escape }}{% endif %}</h3>
-      <p>{{ project.description | escape }}</p>
+      <div class="home-markdown project-description" data-home-markdown>{{ project.description | escape }}</div>
     </article>
     {% endfor %}
   </section>

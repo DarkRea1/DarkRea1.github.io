@@ -88,16 +88,15 @@ h1, h2, h3 {
   content: "";
 }
 
-.home-header h1 {
+.home-header > h1 {
   margin: 1rem 0 0.35rem;
   font-size: clamp(2.75rem, 7.5vw, 5.8rem);
   letter-spacing: -0.065em;
 }
 
-.home-header p {
+.profile-intro {
   margin: 0.5rem 0 1.5rem;
   color: var(--muted);
-  white-space: pre-line;
 }
 
 .home-tools {
@@ -135,7 +134,7 @@ h1, h2, h3 {
   display: none;
 }
 
-.home-tools .editor-trigger {
+.home-tools :is(.editor-trigger, .style-trigger) {
   width: 2.35rem;
   padding: 0;
   font-size: 1.1rem;
@@ -172,11 +171,47 @@ h1, h2, h3 {
   font-size: 1rem;
 }
 
-#projects article p,
+.project-description,
 .note-list p,
 #music-status {
   margin: 0;
   color: var(--muted);
+}
+
+.home-markdown > :first-child {
+  margin-top: 0;
+}
+
+.home-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.home-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.home-markdown table {
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+}
+
+.home-markdown :is(th, td) {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #bbcbdf;
+}
+
+.homepage-preview {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #c9d8ea;
+  border-radius: 0.8rem;
+  background: #ffffff64;
+}
+
+.homepage-preview > :first-child {
+  margin-top: 0;
 }
 
 #projects article + article,
@@ -600,7 +635,7 @@ html:has(.editor-panel[open]) {
     transform: none;
   }
 
-  .home-header h1 {
+  .home-header > h1 {
     margin-top: 0.6rem;
   }
 }
