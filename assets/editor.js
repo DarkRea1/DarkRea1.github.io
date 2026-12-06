@@ -463,7 +463,10 @@ function openEditor(view = "notes") {
   if (!panel.open) panel.showModal();
   if (!login.hidden) passwordInput.focus();
   else if (!workspace.hidden) {
-    if (home) run(loadHomepage, { focus: homeTitle });
+    if (home) run(async () => {
+      await loadHomepage();
+      status.textContent = "";
+    }, { focus: homeTitle });
     else (style ? backgroundColor : noteSelect).focus();
     if (style && supportsMediaLibrary && !mediaLoaded) run(refreshMedia);
   }
