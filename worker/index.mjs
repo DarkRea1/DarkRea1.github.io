@@ -3,6 +3,7 @@ const decoder = new TextDecoder();
 const noteName = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const version = /^[a-f0-9]{40}$/;
 const appearancePath = "assets/site-appearance.json";
+const homepagePath = "_data/homepage.json";
 const maxNoteSize = 256 * 1024;
 const mediaTypes = {
   image: { folder: "backgrounds", limit: 8 * 1024 * 1024, extensions: /^(avif|gif|jpe?g|png|webp)$/i },
@@ -266,6 +267,44 @@ function validateAppearance(settings, origin) {
   };
 }
 
+function homepageText(value, limit, label, required = false) {
+  const text = typeof value === "string" ? value.trim() : null;
+  if (text === null || text.length > limit || (required && !text)) {
+    throw new RequestError(400, `${label}格式不正确，最多 ${limit} 个字符。`);
+  }
+  return text;
+}
+
+function homepageLink(value, origin, label, allowRelative = false) {
+  const address = homepageText(value, 2048, label);
+  if (!address) return "";
+  try {
+    const url = new URL(address, origin);
+    const relative = allowRelative && address.startsWith("/") && !address.startsWith("//") && url.origin === origin;
+    if (url.protocol === "https:" && !url.username && !url.password &&
+        (relative || address.startsWith("https://"))) return address;
+  } catch {
+    // Return a field-specific message for an invalid URL.
+  }
+  throw new RequestError(400, `${label}请填写有效的 HTTPS 链接${allowRelative ? "或站内路径" : ""}。`);
+}
+
+function validateHomepage(settings, origin) {
+  if (!settings || !Array.isArray(settings.projects) || settings.projects.length > 16) {
+    throw new RequestError(400, "主页项目最多可添加 16 个。");
+  }
+  return {
+    title: homepageText(settings.title, 80, "主页名称", true),
+    intro: homepageText(settings.intro, 240, "个人简介"),
+    githubUrl: homepageLink(settings.githubUrl, origin, "GitHub 链接"),
+    projects: settings.projects.map((project) => ({
+      title: homepageText(project?.title, 120, "项目名称", true),
+      description: homepageText(project?.description, 360, "项目简介"),
+      url: homepageLink(project?.url, origin, "项目链接", true),
+    })),
+  };
+}
+
 async function handle(request, env) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === "/media" && request.method === "GET") return listMedia(env);
@@ -302,13 +341,24 @@ async function handle(request, env) {
       const { content, sha } = await readFile(env, appearancePath);
       return {
         settings: JSON.parse(content), sha, supportsBackgroundFit: true, supportsMediaLibrary: true,
-        supportsGlassTransparency: true,
+        supportsGlassTransparency: true, supportsHomepageEditor: true,
       };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);
       const clean = validateAppearance(settings, env.SITE_ORIGIN);
       return writeFile(env, appearancePath, JSON.stringify(clean, null, 2) + "\n", sha, "Update site background and playlist");
+    }
+  }
+  if (pathname === "/homepage") {
+    if (request.method === "GET") {
+      const { content, sha } = await readFile(env, homepagePath);
+      return { settings: JSON.parse(content), sha };
+    }
+    if (request.method === "PUT") {
+      const { settings, sha } = await readJson(request, 128 * 1024);
+      const clean = validateHomepage(settings, env.SITE_ORIGIN);
+      return writeFile(env, homepagePath, JSON.stringify(clean, null, 2) + "\n", sha, "Update homepage content");
     }
   }
   throw new RequestError(404, "请求路径不存在。");

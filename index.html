@@ -2,29 +2,27 @@
 layout: default
 title: 个人主页
 ---
+{% assign homepage = site.data.homepage %}
 <header class="home-header">
   <div class="home-tools">
     <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor">风格自定义</button>
     <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记">✎</button>
   </div>
-  <h1>{{ site.title | escape }}</h1>
-  <p>上海交通大学 · 人工智能</p>
-  <a class="profile-link" href="https://github.com/DarkRea1">GitHub</a>
+  <h1 id="profile-title">{{ homepage.title | escape }}</h1>
+  <p id="profile-intro"{% if homepage.intro == "" %} hidden{% endif %}>{{ homepage.intro | escape }}</p>
+  <a id="profile-github" class="profile-link" href="{{ homepage.githubUrl | escape }}"{% if homepage.githubUrl == "" %} hidden{% endif %}>GitHub</a>
 </header>
 
 <main class="home-grid">
-  <section id="projects">
+  <section id="projects"{% if homepage.projects.size == 0 %} hidden{% endif %}>
     <h2>项目</h2>
 
+    {% for project in homepage.projects %}
     <article>
-      <h3>语言模型推理加速评测</h3>
-      <p>在共同评测任务上比较自回归与扩散语言模型的任务表现和推理吞吐量。</p>
+      <h3>{% if project.url != "" %}<a href="{{ project.url | escape }}">{{ project.title | escape }}</a>{% else %}{{ project.title | escape }}{% endif %}</h3>
+      <p>{{ project.description | escape }}</p>
     </article>
-
-    <article>
-      <h3>Unity XR 塔防原型</h3>
-      <p>使用 Unity 和 XR Interaction Toolkit 制作交互式塔防玩法。</p>
-    </article>
+    {% endfor %}
   </section>
 
   <section id="notes">

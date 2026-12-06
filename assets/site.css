@@ -97,6 +97,7 @@ h1, h2, h3 {
 .home-header p {
   margin: 0.5rem 0 1.5rem;
   color: var(--muted);
+  white-space: pre-line;
 }
 
 .home-tools {
@@ -130,6 +131,10 @@ h1, h2, h3 {
   background: #f8fbff;
 }
 
+.profile-link[hidden] {
+  display: none;
+}
+
 .home-tools .editor-trigger {
   width: 2.35rem;
   padding: 0;
@@ -152,6 +157,11 @@ h1, h2, h3 {
 .home-grid > section h2 {
   margin: 0 0 1.1rem;
   font-size: 1.35rem;
+}
+
+.home-grid:has(#projects[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "notes";
 }
 
 #projects { grid-area: projects; }
@@ -324,12 +334,7 @@ html:has(.editor-panel[open]) {
 }
 
 .editor-heading {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-block: 0.75rem;
-  background: #f7faffed;
-  border-bottom: 1px solid #c7d6e8;
+  padding-block: 0.48rem;
 }
 
 .editor-heading-row,
@@ -347,6 +352,32 @@ html:has(.editor-panel[open]) {
 .editor-heading-row h2,
 #editor-status {
   margin: 0;
+}
+
+.editor-heading-row h2 {
+  font-size: clamp(1.15rem, 3.5vw, 1.4rem);
+}
+
+.editor-heading-row button {
+  min-width: 2rem;
+  padding: 0.15rem 0.45rem;
+}
+
+#editor-status:empty {
+  display: none;
+}
+
+.editor-workspace-bar {
+  justify-content: space-between;
+}
+
+#content-views[hidden] {
+  display: none;
+}
+
+.editor-workspace-bar [aria-pressed="true"] {
+  background: #dceaff;
+  border-color: #acc9f0;
 }
 
 #editor-status {

@@ -20,6 +20,16 @@ const notePreviewError = byId("note-preview-error");
 const previewButton = byId("preview-note");
 const smartNotes = byId("note-smart");
 const publishedNote = byId("published-note");
+const contentViews = byId("content-views");
+const notesView = byId("edit-notes-view");
+const homeView = byId("edit-home-view");
+const homeEditor = byId("homepage-editor");
+const homeFields = byId("homepage-fields");
+const homeMessage = byId("homepage-editor-message");
+const homeTitle = byId("home-title");
+const homeIntro = byId("home-intro");
+const homeGithub = byId("home-github");
+const projectFields = byId("project-fields");
 const appearanceEditor = byId("appearance-editor");
 const trackFields = byId("track-fields");
 const audition = byId("track-audition");
@@ -48,6 +58,9 @@ let markdownParser;
 let previewTimer;
 let mode = "notes";
 let supportsMediaLibrary = false;
+let supportsHomepageEditor = false;
+let homepageSha = null;
+let savedHomepage;
 let mediaLoaded = false;
 const localMedia = new Map();
 
@@ -107,7 +120,7 @@ function showLogin() {
 async function run(action, { focus } = {}) {
   if (busy) return;
   busy = true;
-  const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset, .appearance-actions button"), byId("editor-logout")];
+  const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset, .appearance-actions button, #content-views button"), byId("editor-logout")];
   fields.forEach((field) => { field.disabled = true; });
   status.removeAttribute("data-error");
   status.textContent = "处理中…";
@@ -355,13 +368,94 @@ function validatedAppearance() {
   return settings;
 }
 
+function addProject(project = { title: "", description: "", url: "" }) {
+  if (projectFields.children.length >= 16) {
+    status.textContent = "主页最多可添加 16 个项目。";
+    return;
+  }
+  const row = byId("project-template").content.firstElementChild.cloneNode(true);
+  row.querySelector("[data-project-title]").value = project.title;
+  row.querySelector("[data-project-description]").value = project.description;
+  row.querySelector("[data-project-url]").value = project.url;
+  row.querySelector("[data-remove-project]").addEventListener("click", () => row.remove());
+  projectFields.append(row);
+}
+
+function readHomepageInputs() {
+  return {
+    title: homeTitle.value.trim(),
+    intro: homeIntro.value.trim(),
+    githubUrl: homeGithub.value.trim(),
+    projects: Array.from(projectFields.children, (row) => ({
+      title: row.querySelector("[data-project-title]").value.trim(),
+      description: row.querySelector("[data-project-description]").value.trim(),
+      url: row.querySelector("[data-project-url]").value.trim(),
+    })),
+  };
+}
+
+function homepageDirty() {
+  return Boolean(savedHomepage && JSON.stringify(readHomepageInputs()) !== JSON.stringify(savedHomepage));
+}
+
+async function loadHomepage() {
+  homeMessage.hidden = supportsHomepageEditor;
+  homeMessage.textContent = supportsHomepageEditor ? "" : "主页内容编辑需要新版 Cloudflare Worker。";
+  if (!supportsHomepageEditor || homepageSha) return;
+  const { settings, sha } = await api("/homepage");
+  savedHomepage = settings;
+  homepageSha = sha;
+  homeTitle.value = settings.title;
+  homeIntro.value = settings.intro;
+  homeGithub.value = settings.githubUrl;
+  projectFields.replaceChildren();
+  settings.projects.forEach(addProject);
+  homeFields.hidden = false;
+}
+
+function renderHomepage(settings) {
+  byId("profile-title").textContent = settings.title;
+  const intro = byId("profile-intro");
+  intro.textContent = settings.intro;
+  intro.hidden = !settings.intro;
+  const github = byId("profile-github");
+  github.href = settings.githubUrl;
+  github.hidden = !settings.githubUrl;
+  document.title = `个人主页 · ${settings.title}`;
+
+  const section = byId("projects");
+  section.querySelectorAll("article").forEach((article) => article.remove());
+  for (const project of settings.projects) {
+    const article = document.createElement("article");
+    const heading = document.createElement("h3");
+    const description = document.createElement("p");
+    if (project.url) {
+      const link = document.createElement("a");
+      link.href = project.url;
+      link.textContent = project.title;
+      heading.append(link);
+    } else {
+      heading.textContent = project.title;
+    }
+    description.textContent = project.description;
+    article.append(heading, description);
+    section.append(article);
+  }
+  section.hidden = !settings.projects.length;
+}
+
 function openEditor(view = "notes") {
   mode = view;
   panel.dataset.mode = mode;
   const style = mode === "style";
-  byId("editor-title").textContent = style ? "风格自定义" : "编辑笔记";
+  const home = mode === "homepage";
+  byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : "编辑笔记";
+  contentViews.hidden = style;
+  notesView.setAttribute("aria-pressed", String(!home));
+  homeView.setAttribute("aria-pressed", String(home));
   appearanceEditor.hidden = !style;
-  noteEditor.hidden = style;
+  noteEditor.hidden = mode !== "notes";
+  homeEditor.hidden = !home;
   if (!busy) {
     status.textContent = apiUrl ? "" : "编辑服务尚未启用。";
     status.removeAttribute("data-error");
@@ -369,7 +463,11 @@ function openEditor(view = "notes") {
   if (!panel.open) panel.showModal();
   if (!login.hidden) passwordInput.focus();
   else if (!workspace.hidden) {
-    (style ? backgroundColor : noteSelect).focus();
+    if (home) run(async () => {
+      await loadHomepage();
+      status.textContent = "";
+    }, { focus: homeTitle });
+    else (style ? backgroundColor : noteSelect).focus();
     if (style && supportsMediaLibrary && !mediaLoaded) run(refreshMedia);
   }
   scheduleNotePreview();
@@ -385,6 +483,8 @@ function clearAudition() {
 
 editorTrigger.addEventListener("click", () => openEditor("notes"));
 styleTrigger.addEventListener("click", () => openEditor("style"));
+notesView.addEventListener("click", () => openEditor("notes"));
+homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   clearAudition();
@@ -429,6 +529,7 @@ if (!apiUrl) {
           byId("background-fit-settings").hidden = appearance.supportsBackgroundFit !== true;
           byId("glass-settings").hidden = appearance.supportsGlassTransparency !== true;
           supportsMediaLibrary = appearance.supportsMediaLibrary === true;
+          supportsHomepageEditor = appearance.supportsHomepageEditor === true;
           byId("image-library").hidden = !supportsMediaLibrary;
           byId("audio-library").hidden = !supportsMediaLibrary;
           mediaAvailability.textContent = supportsMediaLibrary ? "" : "仓库素材选择与上传需要新版 Cloudflare Worker。";
@@ -444,12 +545,14 @@ if (!apiUrl) {
         credential = "";
         throw error;
       }
+      if (mode === "homepage") await loadHomepage();
       if (mode === "style" && supportsMediaLibrary && !mediaLoaded) await refreshMedia();
-    }, { focus: mode === "style" ? backgroundColor : noteSelect });
+    }, { focus: mode === "style" ? backgroundColor : mode === "homepage" ? homeTitle : noteSelect });
   });
 
   byId("editor-logout").addEventListener("click", () => {
-    if ((noteDirty() || appearanceDirty()) && !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
+    if ((noteDirty() || appearanceDirty() || homepageDirty()) &&
+        !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
     showLogin();
     unlocked = false;
     loadNote("");
@@ -460,14 +563,35 @@ if (!apiUrl) {
     if (savedAppearance) applyAppearance(savedAppearance);
     savedAppearance = undefined;
     appearanceSha = null;
+    homepageSha = null;
+    savedHomepage = undefined;
+    homeFields.hidden = true;
+    projectFields.replaceChildren();
     status.textContent = "已退出编辑。";
     passwordInput.focus();
   });
 
   window.addEventListener("beforeunload", (event) => {
-    if (!unlocked || (!noteDirty() && !appearanceDirty())) return;
+    if (!unlocked || (!noteDirty() && !appearanceDirty() && !homepageDirty())) return;
     event.preventDefault();
     event.returnValue = "";
+  });
+
+  byId("add-project").addEventListener("click", () => addProject());
+  homeEditor.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!homepageDirty()) {
+      status.textContent = "主页没有待保存的修改。";
+      return;
+    }
+    run(async () => {
+      const settings = readHomepageInputs();
+      const result = await api("/homepage", { settings, sha: homepageSha });
+      homepageSha = result.sha;
+      savedHomepage = settings;
+      renderHomepage(settings);
+      status.textContent = "主页已保存，GitHub Pages 部署后对访客生效。";
+    });
   });
 
   noteSelect.addEventListener("change", () => {

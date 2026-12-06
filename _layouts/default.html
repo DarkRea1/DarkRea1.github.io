@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page.title | default: site.title | escape }}{% if page.title %} · {{ site.title | escape }}{% endif %}</title>
+  {% assign site_name = site.data.homepage.title | default: site.title %}
+  <title>{{ page.title | default: site_name | escape }}{% if page.title %} · {{ site_name | escape }}{% endif %}</title>
+  {% assign color_icon = '/assets/icons/home-color.png' | relative_url %}
+  {% assign gray_icon = '/assets/icons/home-idle.png' | relative_url %}
+  <link id="site-favicon" rel="icon" type="image/png" sizes="64x64"
+    href="{% if page.url == '/' or page.url == '/index.html' %}{{ color_icon }}{% else %}{{ gray_icon }}{% endif %}"
+    data-home-url="{{ '/' | relative_url }}" data-active-url="{{ color_icon }}" data-idle-url="{{ gray_icon }}">
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+  <script type="module" src="{{ '/assets/favicon.js' | relative_url }}"></script>
   <script type="module" src="{{ '/assets/appearance.js' | relative_url }}"></script>
 </head>
 <body>
