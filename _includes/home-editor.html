@@ -15,7 +15,13 @@
     </div>
   </form>
   <div id="editor-workspace" hidden>
-    <button id="editor-logout" type="button">退出编辑</button>
+    <div class="editor-row editor-workspace-bar">
+      <div id="content-views" class="editor-row" role="group" aria-label="编辑内容">
+        <button id="edit-notes-view" type="button" aria-pressed="true" aria-controls="note-editor">笔记</button>
+        <button id="edit-home-view" type="button" aria-pressed="false" aria-controls="homepage-editor">主页内容</button>
+      </div>
+      <button id="editor-logout" type="button">退出编辑</button>
+    </div>
     <form id="note-editor" hidden>
       <fieldset>
         <legend>编辑 Markdown</legend>
@@ -46,6 +52,25 @@
         <p id="note-edit-help" class="editor-help">Enter 自动续写表格和列表，Shift + Enter 普通换行。标题写在顶部的 <code>title</code> 一行。</p>
         <a id="published-note" hidden>打开公开文章</a>
       </fieldset>
+    </form>
+
+    <form id="homepage-editor" hidden>
+      <fieldset id="homepage-fields" hidden>
+        <legend>主页内容</legend>
+        <label for="home-title">主页名称</label>
+        <input id="home-title" type="text" maxlength="80" required>
+        <label for="home-intro">个人简介</label>
+        <textarea id="home-intro" rows="3" maxlength="240"></textarea>
+        <label for="home-github">GitHub 链接</label>
+        <input id="home-github" type="url" maxlength="2048" placeholder="https://github.com/…">
+        <h3>项目</h3>
+        <div id="project-fields"></div>
+        <div class="editor-row">
+          <button id="add-project" type="button">添加项目</button>
+          <button type="submit">保存主页</button>
+        </div>
+      </fieldset>
+      <p id="homepage-editor-message" class="editor-help" hidden></p>
     </form>
 
     <form id="appearance-editor" hidden>
@@ -112,6 +137,15 @@
     </form>
   </div>
 </dialog>
+
+<template id="project-template">
+  <div class="track-fields">
+    <label>项目名称<input data-project-title maxlength="120" required></label>
+    <label>项目简介<textarea data-project-description rows="2" maxlength="360"></textarea></label>
+    <label>项目链接<input data-project-url type="text" maxlength="2048" placeholder="https://… 或以 / 开头的站内地址"></label>
+    <button data-remove-project type="button">移除项目</button>
+  </div>
+</template>
 
 <template id="track-template">
   <div class="track-fields">

@@ -1,0 +1,17 @@
+{
+  "title": "DarkRea1",
+  "intro": "上海交通大学 · 人工智能",
+  "githubUrl": "https://github.com/DarkRea1",
+  "projects": [
+    {
+      "title": "语言模型推理加速评测",
+      "description": "在共同评测任务上比较自回归与扩散语言模型的任务表现和推理吞吐量。",
+      "url": ""
+    },
+    {
+      "title": "Unity XR 塔防原型",
+      "description": "使用 Unity 和 XR Interaction Toolkit 制作交互式塔防玩法。",
+      "url": ""
+    }
+  ]
+}
