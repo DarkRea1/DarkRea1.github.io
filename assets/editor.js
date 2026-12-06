@@ -21,7 +21,7 @@ const previewButton = byId("preview-note");
 const smartNotes = byId("note-smart");
 const publishedNote = byId("published-note");
 const contentViews = byId("content-views");
-const notesView = byId("edit-notes-view");
+const styleView = byId("edit-style-view");
 const homeView = byId("edit-home-view");
 const homeEditor = byId("homepage-editor");
 const homeFields = byId("homepage-fields");
@@ -29,6 +29,7 @@ const homeMessage = byId("homepage-editor-message");
 const homeTitle = byId("home-title");
 const homeIntro = byId("home-intro");
 const homeGithub = byId("home-github");
+const homePreview = byId("home-preview");
 const projectFields = byId("project-fields");
 const appearanceEditor = byId("appearance-editor");
 const trackFields = byId("track-fields");
@@ -180,6 +181,17 @@ function getMarkdownParser() {
       throw new Error("Markdown 预览加载失败。");
     });
   return markdownParser;
+}
+
+async function renderHomeMarkdown(root) {
+  const elements = Array.from(root.querySelectorAll("[data-home-markdown]"), (element) => ({
+    element, source: element.textContent,
+  })).filter(({ source }) => source.trim());
+  if (!elements.length) return;
+  const markdown = await getMarkdownParser();
+  for (const { element, source } of elements) {
+    if (element.isConnected && element.textContent === source) element.innerHTML = markdown.render(source);
+  }
 }
 
 async function renderNotePreview() {
@@ -413,6 +425,26 @@ async function loadHomepage() {
   homeFields.hidden = false;
 }
 
+function projectArticle(project) {
+  const article = document.createElement("article");
+  const heading = document.createElement("h3");
+  const description = document.createElement("div");
+  const url = mediaUrl(project.url);
+  if (url) {
+    const link = document.createElement("a");
+    link.href = project.url;
+    link.textContent = project.title;
+    heading.append(link);
+  } else {
+    heading.textContent = project.title;
+  }
+  description.className = "home-markdown project-description";
+  description.dataset.homeMarkdown = "";
+  description.textContent = project.description;
+  article.append(heading, description);
+  return article;
+}
+
 function renderHomepage(settings) {
   byId("profile-title").textContent = settings.title;
   const intro = byId("profile-intro");
@@ -425,23 +457,16 @@ function renderHomepage(settings) {
 
   const section = byId("projects");
   section.querySelectorAll("article").forEach((article) => article.remove());
-  for (const project of settings.projects) {
-    const article = document.createElement("article");
-    const heading = document.createElement("h3");
-    const description = document.createElement("p");
-    if (project.url) {
-      const link = document.createElement("a");
-      link.href = project.url;
-      link.textContent = project.title;
-      heading.append(link);
-    } else {
-      heading.textContent = project.title;
-    }
-    description.textContent = project.description;
-    article.append(heading, description);
-    section.append(article);
-  }
+  section.append(...settings.projects.map(projectArticle));
   section.hidden = !settings.projects.length;
+  renderPublishedHomepageMarkdown();
+}
+
+function renderPublishedHomepageMarkdown() {
+  for (const section of [byId("profile-intro").parentElement, byId("projects")]) {
+    // The plain text stays readable if the renderer is unavailable.
+    renderHomeMarkdown(section).catch(() => {});
+  }
 }
 
 function openEditor(view = "notes") {
@@ -450,8 +475,8 @@ function openEditor(view = "notes") {
   const style = mode === "style";
   const home = mode === "homepage";
   byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : "编辑笔记";
-  contentViews.hidden = style;
-  notesView.setAttribute("aria-pressed", String(!home));
+  contentViews.hidden = mode === "notes";
+  styleView.setAttribute("aria-pressed", String(style));
   homeView.setAttribute("aria-pressed", String(home));
   appearanceEditor.hidden = !style;
   noteEditor.hidden = mode !== "notes";
@@ -468,7 +493,10 @@ function openEditor(view = "notes") {
       status.textContent = "";
     }, { focus: homeTitle });
     else (style ? backgroundColor : noteSelect).focus();
-    if (style && supportsMediaLibrary && !mediaLoaded) run(refreshMedia);
+    if (style && supportsMediaLibrary && !mediaLoaded) run(async () => {
+      await refreshMedia();
+      status.textContent = "";
+    });
   }
   scheduleNotePreview();
 }
@@ -483,12 +511,12 @@ function clearAudition() {
 
 editorTrigger.addEventListener("click", () => openEditor("notes"));
 styleTrigger.addEventListener("click", () => openEditor("style"));
-notesView.addEventListener("click", () => openEditor("notes"));
+styleView.addEventListener("click", () => openEditor("style"));
 homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   clearAudition();
-  (mode === "style" ? styleTrigger : editorTrigger).focus({ preventScroll: true });
+  (mode === "notes" ? editorTrigger : styleTrigger).focus({ preventScroll: true });
 });
 
 if (!apiUrl) {
@@ -567,6 +595,8 @@ if (!apiUrl) {
     savedHomepage = undefined;
     homeFields.hidden = true;
     projectFields.replaceChildren();
+    homePreview.hidden = true;
+    homePreview.replaceChildren();
     status.textContent = "已退出编辑。";
     passwordInput.focus();
   });
@@ -578,6 +608,19 @@ if (!apiUrl) {
   });
 
   byId("add-project").addEventListener("click", () => addProject());
+  byId("preview-home").addEventListener("click", () => run(async () => {
+    const settings = readHomepageInputs();
+    const heading = document.createElement("h3");
+    heading.textContent = settings.title || "主页预览";
+    const intro = document.createElement("div");
+    intro.className = "home-markdown";
+    intro.dataset.homeMarkdown = "";
+    intro.textContent = settings.intro;
+    homePreview.replaceChildren(heading, intro, ...settings.projects.map(projectArticle));
+    await renderHomeMarkdown(homePreview);
+    homePreview.hidden = false;
+    status.textContent = "已预览主页 Markdown。";
+  }));
   homeEditor.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!homepageDirty()) {
@@ -767,3 +810,4 @@ if (!apiUrl) {
 
 if (location.hash === "#style") openEditor("style");
 else if (location.hash === "#editor" || targetNote) openEditor("notes");
+renderPublishedHomepageMarkdown();
