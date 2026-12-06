@@ -51,6 +51,10 @@
     <form id="appearance-editor" hidden>
       <fieldset>
         <legend>背景</legend>
+        <div id="glass-settings" hidden>
+          <label for="glass-transparency">液态玻璃透明度 <output id="glass-value" for="glass-transparency">22%</output></label>
+          <input id="glass-transparency" type="range" min="0" max="70" value="22">
+        </div>
         <label for="background-color">背景颜色</label>
         <div id="background-colors" class="color-options" role="group" aria-label="背景颜色预设">
           <button type="button" data-color="#f2f4fb" style="--swatch:#f2f4fb" aria-pressed="false" title="雾蓝" aria-label="雾蓝"></button>

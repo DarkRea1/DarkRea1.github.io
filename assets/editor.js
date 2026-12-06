@@ -1,4 +1,4 @@
-import { appearanceReady, applyAppearance, mediaUrl } from "./appearance.js";
+import { appearanceReady, applyAppearance, applyGlassTransparency, glassTransparency, mediaUrl } from "./appearance.js";
 import { frontMatter, markdownContinuation } from "./markdown-editing.js";
 
 const byId = (id) => document.getElementById(id);
@@ -27,6 +27,8 @@ const auditionStatus = byId("audition-status");
 const backgroundColor = byId("background-color");
 const backgroundImage = byId("background-image");
 const backgroundFit = byId("background-fit");
+const glassSlider = byId("glass-transparency");
+const glassValue = byId("glass-value");
 const repoImage = byId("repo-image");
 const repoAudio = byId("repo-audio");
 const mediaAvailability = byId("media-availability");
@@ -290,6 +292,7 @@ function readAppearanceInputs() {
     backgroundColor: backgroundColor.value,
     backgroundImage: backgroundImage.value.trim(),
     backgroundFit: backgroundFit.value,
+    glassTransparency: Number(glassSlider.value),
     tracks: Array.from(trackFields.children, (row) => ({
       title: row.querySelector("[data-track-title]").value.trim(),
       url: row.querySelector("[data-track-url]").value.trim(),
@@ -326,6 +329,8 @@ function showAppearanceInputs(settings) {
   backgroundColor.value = settings.backgroundColor;
   backgroundImage.value = settings.backgroundImage;
   backgroundFit.value = settings.backgroundFit;
+  glassSlider.value = settings.glassTransparency;
+  glassValue.value = `${glassSlider.value}%`;
   showBackgroundPreview();
   trackFields.replaceChildren();
   settings.tracks.forEach(addTrack);
@@ -418,9 +423,11 @@ if (!apiUrl) {
             backgroundColor: appearance.settings.backgroundColor,
             backgroundImage: appearance.settings.backgroundImage,
             backgroundFit: appearance.settings.backgroundFit === "contain" ? "contain" : "cover",
+            glassTransparency: glassTransparency(appearance.settings.glassTransparency),
             tracks: appearance.settings.tracks,
           };
           byId("background-fit-settings").hidden = appearance.supportsBackgroundFit !== true;
+          byId("glass-settings").hidden = appearance.supportsGlassTransparency !== true;
           supportsMediaLibrary = appearance.supportsMediaLibrary === true;
           byId("image-library").hidden = !supportsMediaLibrary;
           byId("audio-library").hidden = !supportsMediaLibrary;
@@ -580,6 +587,10 @@ if (!apiUrl) {
   backgroundColor.addEventListener("input", showBackgroundPreview);
   backgroundImage.addEventListener("change", showBackgroundPreview);
   backgroundFit.addEventListener("change", showBackgroundPreview);
+  glassSlider.addEventListener("input", () => {
+    glassValue.value = `${glassSlider.value}%`;
+    applyGlassTransparency(Number(glassSlider.value));
+  });
   byId("background-preview").addEventListener("error", () => {
     const feedback = byId("background-preview-status");
     feedback.hidden = false;

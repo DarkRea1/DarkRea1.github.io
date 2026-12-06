@@ -27,34 +27,13 @@ title: 个人主页
     </article>
   </section>
 
-  <section id="music">
-    <h2>音乐</h2>
-    <p id="music-status" role="status">正在加载播放列表…</p>
-    <div id="music-controls" hidden>
-      <div class="editor-row">
-        <button id="previous-track" type="button" aria-label="上一首">上一首</button>
-        <label for="music-track">曲目</label>
-        <select id="music-track"></select>
-        <button id="next-track" type="button" aria-label="下一首">下一首</button>
-        <label for="music-repeat">循环</label>
-        <select id="music-repeat">
-          <option value="off">关闭</option>
-          <option value="one">单曲</option>
-          <option value="all">列表</option>
-        </select>
-        <button id="music-shuffle" type="button" aria-pressed="false">随机播放</button>
-      </div>
-      <audio id="music-audio" controls preload="none"></audio>
-    </div>
-  </section>
-
   <section id="notes">
     <h2>技术笔记</h2>
     <ul class="note-list">
       {% assign notes = site.notes | sort: 'title' %}
       {% for note in notes %}
       <li>
-        <a href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
+        <a data-read-note href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
         {% if note.description %}<p>{{ note.description | escape }}</p>{% endif %}
       </li>
       {% endfor %}
@@ -62,5 +41,40 @@ title: 个人主页
 
   </section>
 </main>
+<aside id="music" class="music-drawer" aria-label="音乐播放器">
+  <button id="music-toggle" class="music-toggle" type="button" aria-expanded="false" aria-controls="music-panel" aria-label="音乐播放器" title="音乐播放器">♫</button>
+  <section id="music-panel" class="music-panel" hidden>
+    <h2>背景音乐</h2>
+    <p id="music-status" role="status">正在加载播放列表…</p>
+    <div id="music-controls" hidden>
+      <div class="editor-row">
+        <button id="previous-track" type="button">上一首</button>
+        <button id="next-track" type="button">下一首</button>
+        <button id="music-shuffle" type="button" aria-pressed="true">随机播放</button>
+      </div>
+      <label for="music-track">曲目</label>
+      <select id="music-track"></select>
+      <label for="music-repeat">循环</label>
+      <select id="music-repeat">
+        <option value="off">关闭</option>
+        <option value="one">单曲</option>
+        <option value="all">列表</option>
+      </select>
+      <audio id="music-audio" controls preload="none"></audio>
+    </div>
+  </section>
+</aside>
+<dialog id="note-reader" class="editor-panel note-reader" aria-labelledby="reader-title">
+  <div class="editor-heading">
+    <div class="editor-heading-row">
+      <h2 id="reader-title">技术笔记</h2>
+      <button id="close-reader" type="button" aria-label="关闭笔记" autofocus>×</button>
+    </div>
+    <p id="reader-status" role="status" hidden></p>
+    <a id="reader-fallback" hidden>打开独立文章页</a>
+  </div>
+  <iframe id="reader-content" title="笔记正文" sandbox="allow-popups allow-popups-to-escape-sandbox" hidden></iframe>
+</dialog>
 {% include home-editor.html %}
+<script type="module" src="{{ '/assets/reader.js' | relative_url }}"></script>
 <script type="module" src="{{ '/assets/editor.js' | relative_url }}"></script>
