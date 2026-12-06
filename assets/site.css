@@ -5,7 +5,12 @@
   --accent: #1752a1;
   --glass-stroke: rgba(255, 255, 255, 0.78);
   --glass-shadow: 0 22px 60px #26375b24, 0 3px 12px #22346014;
+  --glass-opacity: 78%;
   --glass-fill: linear-gradient(135deg, #ffffffd4, #f6f9ff7a 68%, #ffffffa6);
+  --glass-fill: linear-gradient(135deg,
+    color-mix(in srgb, #fff var(--glass-opacity), transparent),
+    color-mix(in srgb, #f6f9ff calc(var(--glass-opacity) * 0.82), transparent) 68%,
+    color-mix(in srgb, #fff var(--glass-opacity), transparent));
   --glass-radius: 1.75rem;
 }
 
@@ -56,6 +61,7 @@ h1, h2, h3 {
 .home-grid > section,
 .markdown,
 .note-nav,
+.music-panel,
 .editor-panel {
   border: 1px solid var(--glass-stroke);
   border-radius: var(--glass-radius);
@@ -133,7 +139,7 @@ h1, h2, h3 {
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  grid-template-areas: "projects notes" "music notes";
+  grid-template-areas: "projects notes";
   align-items: start;
   gap: clamp(0.8rem, 2.4vw, 1.4rem);
   margin-top: clamp(0.8rem, 2.4vw, 1.4rem);
@@ -150,7 +156,6 @@ h1, h2, h3 {
 
 #projects { grid-area: projects; }
 #notes { grid-area: notes; }
-#music { grid-area: music; }
 
 #projects article h3 {
   margin: 0 0 0.25rem;
@@ -242,11 +247,74 @@ html:has(.editor-panel[open]) {
   padding: 0 clamp(0.8rem, 3vw, 1.5rem) 1rem;
   overscroll-behavior: contain;
   color: var(--ink);
-  background: linear-gradient(155deg, #fcfdfff5, #edf4fff0);
 }
 
 .editor-panel[data-mode="notes"] {
   width: min(72rem, calc(100% - 1rem));
+}
+
+.editor-panel.note-reader {
+  width: min(58rem, calc(100% - 1rem));
+}
+
+#reader-content {
+  box-sizing: border-box;
+  width: 100%;
+  height: min(75dvh, 62rem);
+  margin-top: 0.75rem;
+  border: 1px solid #c9d8ea;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+#reader-status {
+  margin-bottom: 0;
+}
+
+.music-drawer {
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.music-toggle {
+  min-width: 2.15rem;
+  min-height: 3rem;
+  padding: 0.35rem;
+  border: 1px solid var(--glass-stroke);
+  border-radius: 0 1rem 1rem 0;
+  background: #f5f9ffe8;
+  color: var(--accent);
+  box-shadow: 0 3px 14px #26375b36;
+  cursor: pointer;
+}
+
+.music-panel {
+  box-sizing: border-box;
+  width: min(19rem, calc(100vw - 2.75rem));
+  max-height: 72dvh;
+  overflow: auto;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+}
+
+.music-panel h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.1rem;
+}
+
+.music-panel label {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+#glass-transparency {
+  width: min(100%, 17rem);
+  accent-color: var(--accent);
 }
 
 .editor-panel::backdrop {
@@ -491,7 +559,14 @@ html:has(.editor-panel[open]) {
 @media (max-width: 700px) {
   .home-grid {
     grid-template-columns: 1fr;
-    grid-template-areas: "projects" "notes" "music";
+    grid-template-areas: "projects" "notes";
+  }
+
+  .music-drawer {
+    top: auto;
+    bottom: 1rem;
+    align-items: flex-end;
+    transform: none;
   }
 
   .home-header h1 {
@@ -504,6 +579,7 @@ html:has(.editor-panel[open]) {
   .home-grid > section,
   .markdown,
   .note-nav,
+  .music-panel,
   .editor-panel {
     background: #f7faff;
     -webkit-backdrop-filter: none;

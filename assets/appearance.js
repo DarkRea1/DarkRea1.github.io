@@ -8,6 +8,14 @@ const repeat = document.querySelector("#music-repeat");
 const shuffle = document.querySelector("#music-shuffle");
 const musicStatus = document.querySelector("#music-status");
 
+export function glassTransparency(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 70 ? value : 22;
+}
+
+export function applyGlassTransparency(value) {
+  document.documentElement.style.setProperty("--glass-opacity", `${100 - glassTransparency(value)}%`);
+}
+
 export function mediaUrl(address) {
   if (typeof address !== "string" || !address) return "";
   try {
@@ -55,7 +63,7 @@ function advance(step, play) {
   loadTrack(shuffleOrder[next], play);
 }
 
-export function applyAppearance(settings, resolveMedia = mediaUrl) {
+export function applyAppearance(settings, resolveMedia = mediaUrl, randomStart = false) {
   const image = resolveMedia(settings.backgroundImage);
   document.documentElement.style.setProperty("--site-background-color",
     colorPattern.test(settings.backgroundColor) ? settings.backgroundColor : "#f2f4fb");
@@ -63,6 +71,7 @@ export function applyAppearance(settings, resolveMedia = mediaUrl) {
     image ? `url(${JSON.stringify(image)})` : "none");
   document.documentElement.style.setProperty("--site-background-fit",
     settings.backgroundFit === "contain" ? "contain" : "cover");
+  applyGlassTransparency(settings.glassTransparency);
 
   if (!audio) return;
   const current = playlist[select.selectedIndex]?.url;
@@ -79,15 +88,76 @@ export function applyAppearance(settings, resolveMedia = mediaUrl) {
     return;
   }
   const retained = playlist.findIndex((track) => track.url === current);
-  playbackOrder(Math.max(retained, 0));
-  if (retained < 0) loadTrack(0);
+  const first = retained >= 0 ? retained : (randomStart ? Math.floor(Math.random() * playlist.length) : 0);
+  playbackOrder(first);
+  if (retained < 0) loadTrack(first);
   else {
     select.selectedIndex = retained;
     showTrack();
   }
 }
 
+function setUpMusicDrawer() {
+  const drawer = document.querySelector("#music");
+  const toggle = document.querySelector("#music-toggle");
+  const panel = document.querySelector("#music-panel");
+  let hovering = false;
+  let openedByButton = false;
+  const update = () => {
+    const open = hovering || openedByButton;
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  drawer.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hovering = true;
+    update();
+  });
+  drawer.addEventListener("pointerleave", () => {
+    hovering = false;
+    if (!openedByButton && panel.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+    update();
+  });
+  toggle.addEventListener("click", () => {
+    openedByButton = panel.hidden;
+    hovering = false;
+    update();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!openedByButton || drawer.contains(event.target)) return;
+    openedByButton = false;
+    update();
+  });
+  drawer.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || panel.hidden) return;
+    hovering = false;
+    openedByButton = false;
+    update();
+    toggle.focus({ preventScroll: true });
+  });
+}
+
+async function startMusic() {
+  if (!audio || !playlist.length) return;
+  try {
+    await audio.play();
+  } catch (error) {
+    if (error.name !== "NotAllowedError") return;
+    musicStatus.textContent = "浏览器已暂停自动播放。点击页面任意处开始播放。";
+    const resume = (event) => {
+      if (!event.isTrusted) return;
+      document.removeEventListener("click", resume);
+      if (!audio.paused || event.target === audio || !playlist.length) return;
+      audio.play().catch(() => {
+        if (!audio.error) musicStatus.textContent = "请点击播放器的播放键继续。";
+      });
+    };
+    document.addEventListener("click", resume);
+  }
+}
+
 if (audio) {
+  setUpMusicDrawer();
   const storedVolume = "homepage-music-volume";
   try {
     const value = localStorage.getItem(storedVolume);
@@ -133,7 +203,10 @@ export const appearanceReady = fetch(new URL("./site-appearance.json", import.me
     if (!response.ok) throw new Error();
     return response.json();
   })
-  .then(applyAppearance)
+  .then((settings) => {
+    applyAppearance(settings, mediaUrl, true);
+    startMusic();
+  })
   .catch(() => {
     if (musicStatus) musicStatus.textContent = "播放列表暂时无法加载。";
   });

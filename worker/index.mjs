@@ -255,6 +255,8 @@ function validateAppearance(settings, origin) {
     backgroundColor: settings.backgroundColor,
     backgroundImage: validateMediaUrl(settings.backgroundImage, origin, true),
     backgroundFit: settings.backgroundFit === "contain" ? "contain" : "cover",
+    glassTransparency: Number.isInteger(settings.glassTransparency) && settings.glassTransparency >= 0 &&
+      settings.glassTransparency <= 70 ? settings.glassTransparency : 22,
     tracks: settings.tracks.map((track) => {
       if (typeof track?.title !== "string" || !track.title.trim() || track.title.length > 120) {
         throw new RequestError(400, "请输入曲名，长度最多 120 字符。");
@@ -298,7 +300,10 @@ async function handle(request, env) {
   if (pathname === "/appearance") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, appearancePath);
-      return { settings: JSON.parse(content), sha, supportsBackgroundFit: true, supportsMediaLibrary: true };
+      return {
+        settings: JSON.parse(content), sha, supportsBackgroundFit: true, supportsMediaLibrary: true,
+        supportsGlassTransparency: true,
+      };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);
