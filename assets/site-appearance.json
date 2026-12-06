@@ -2,6 +2,7 @@
   "backgroundColor": "#7185d1",
   "backgroundImage": "/assets/backgrounds/135729843-p0-scale-5c9ec5cb6819a6838fc69a37.png",
   "backgroundFit": "cover",
+  "glassTransparency": 70,
   "tracks": [
     {
       "title": "Poppin'Party - 新しい季節に",
