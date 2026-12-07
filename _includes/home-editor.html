@@ -2,7 +2,10 @@
   <div class="editor-heading">
     <div class="editor-heading-row">
       <h2 id="editor-title">管理主页</h2>
-      <button id="close-editor" type="button" aria-label="关闭管理主页" title="关闭">×</button>
+      <div class="editor-row">
+        <button id="editor-logout" type="button" hidden>退出编辑</button>
+        <button id="close-editor" type="button" aria-label="关闭管理主页" title="关闭">×</button>
+      </div>
     </div>
     <p id="editor-status" role="status"></p>
   </div>
@@ -20,7 +23,6 @@
         <button id="edit-style-view" type="button" aria-pressed="true" aria-controls="appearance-editor">背景与音乐</button>
         <button id="edit-home-view" type="button" aria-pressed="false" aria-controls="homepage-editor">主页内容</button>
       </div>
-      <button id="editor-logout" type="button">退出编辑</button>
     </div>
     <form id="note-editor" hidden>
       <fieldset>
@@ -91,7 +93,7 @@
           <button type="button" data-color="#eadfee" style="--swatch:#eadfee" aria-pressed="false" title="淡紫" aria-label="淡紫"></button>
         </div>
         <input id="background-color" type="color">
-        <label for="background-image">背景图片地址</label>
+        <label for="background-image">固定背景图片地址</label>
         <input id="background-image" type="text" placeholder="https://… 或 /assets/…" maxlength="2048">
         <div id="image-library" class="media-library" hidden>
           <label for="repo-image">从仓库选择背景图</label>
@@ -106,11 +108,17 @@
             <option value="contain">显示完整图片</option>
           </select>
         </div>
-        <button id="clear-background" type="button">移除背景图</button>
+        <button id="clear-background" type="button">移除固定背景图</button>
         <div id="background-sample" class="background-sample">
           <img id="background-preview" alt="背景图预览" hidden>
         </div>
         <p id="background-preview-status" class="editor-help" role="status" hidden></p>
+        <div id="background-pool" class="media-library" hidden>
+          <h3>随机背景列表</h3>
+          <p class="editor-help">打开主页时随机抽取一张。列表为空时使用固定背景图。</p>
+          <button id="add-background" type="button">将当前图片加入随机列表</button>
+          <ul id="background-list" aria-label="随机背景图片"></ul>
+        </div>
       </fieldset>
       <fieldset>
         <legend>BGM 播放列表</legend>
@@ -121,8 +129,8 @@
             <button id="use-repo-audio" type="button">加入播放列表</button>
           </div>
           <label for="audio-file">上传本地音频</label>
-          <input id="audio-file" type="file" accept=".flac,.m4a,.mp3,.ogg,.opus,.wav">
-          <p class="editor-help">图片最大 8 MiB，音频最大 16 MiB。上传会把文件保存到公开仓库。</p>
+          <input id="audio-file" type="file" accept=".flac,.m4a,.mp3,.ogg,.opus,.wav" multiple>
+          <p class="editor-help">单张图片最大 8 MiB，单首音频最大 16 MiB。上传的文件会保存到公开仓库。</p>
           <button id="refresh-media" type="button">刷新仓库素材</button>
         </div>
         <p id="media-availability" class="editor-help" role="status"></p>

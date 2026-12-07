@@ -7,6 +7,7 @@ const editorTrigger = byId("open-editor");
 const styleTrigger = byId("open-style");
 const status = byId("editor-status");
 const login = byId("editor-login");
+const logout = byId("editor-logout");
 const workspace = byId("editor-workspace");
 const passwordInput = byId("editor-password");
 const passwordToggle = byId("toggle-password");
@@ -37,6 +38,7 @@ const audition = byId("track-audition");
 const auditionStatus = byId("audition-status");
 const backgroundColor = byId("background-color");
 const backgroundImage = byId("background-image");
+const backgroundList = byId("background-list");
 const backgroundFit = byId("background-fit");
 const glassSlider = byId("glass-transparency");
 const glassValue = byId("glass-value");
@@ -67,6 +69,9 @@ let homepageSha = null;
 let savedHomepage;
 let mediaLoaded = false;
 const localMedia = new Map();
+const maxBackgrounds = 30;
+let backgroundImages = [];
+let supportsBackgroundPool = false;
 
 function setupUrl(config) {
   try {
@@ -118,6 +123,7 @@ async function api(path, data) {
 function showLogin() {
   credential = "";
   workspace.hidden = true;
+  logout.hidden = true;
   login.hidden = false;
 }
 
@@ -209,7 +215,7 @@ async function renderNotePreview() {
   notePreviewError.hidden = true;
   notePreview.srcdoc = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">
-<style>body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
+<style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
 <main>${markdown.render(body)}</main></html>`;
 }
 
@@ -294,29 +300,86 @@ function addSelectedAudio(url, name) {
   return addTrack({ url, title: name.replace(/\.[^.]+$/, "").slice(0, 120) });
 }
 
-function uploadFile(input, kind, maximumMiB) {
-  const file = input.files[0];
+function showBackgroundList() {
+  backgroundList.replaceChildren(...backgroundImages.map((url) => {
+    const item = document.createElement("li");
+    const name = [...repoImage.options].find((option) => option.value === url)?.text || url;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", `从随机列表移除 ${name}`);
+    remove.addEventListener("click", () => {
+      backgroundImages = backgroundImages.filter((image) => image !== url);
+      item.remove();
+      byId("add-background").focus();
+    });
+    item.append(name, remove);
+    return item;
+  }));
+}
+
+function addBackground(url) {
+  if (!mediaUrl(url)) return "请先填写有效的背景图片地址。";
+  if (backgroundImages.includes(url)) return "这张图片已在随机列表里。";
+  if (backgroundImages.length >= maxBackgrounds) return `随机背景最多可添加 ${maxBackgrounds} 张图片。`;
+  backgroundImages.push(url);
+  showBackgroundList();
+  return "";
+}
+
+function uploadFiles(input, kind, maximumMiB) {
+  const files = Array.from(input.files);
   input.value = "";
-  if (!file) return;
-  if (!file.size || file.size > maximumMiB * 1024 * 1024) {
-    status.textContent = `请选择不超过 ${maximumMiB} MiB 的${kind === "image" ? "图片" : "音频"}。`;
-    return;
-  }
+  if (!files.length) return;
+  const imageBatch = kind === "image";
   run(async () => {
-    const result = await api(`/media/${kind}?name=${encodeURIComponent(file.name)}`, file);
-    const existing = localMedia.get(result.url);
-    if (existing) URL.revokeObjectURL(existing);
-    localMedia.set(result.url, URL.createObjectURL(file));
-    if (kind === "image") {
-      addMediaOption(repoImage, result);
-      backgroundImage.value = result.url;
-      showBackgroundPreview();
-    } else {
-      addMediaOption(repoAudio, result);
-      repoAudio.value = result.url;
-      if (!addSelectedAudio(result.url, result.name)) return;
+    let uploaded = 0;
+    let message = "";
+    for (const [index, file] of files.entries()) {
+      if (!file.size || file.size > maximumMiB * 1024 * 1024) {
+        message ||= `${file.name} 为空或超过 ${maximumMiB} MiB。`;
+        continue;
+      }
+      if (imageBatch && supportsBackgroundPool && backgroundImages.length >= maxBackgrounds) {
+        message ||= `随机背景已达到 ${maxBackgrounds} 张，请先移除部分图片。`;
+        break;
+      }
+      if (!imageBatch && trackFields.children.length >= 20) {
+        message ||= "播放列表已达到 20 首，请先移除部分曲目。";
+        break;
+      }
+      status.textContent = `正在上传 ${index + 1}/${files.length}…`;
+      try {
+        const result = await api(`/media/${kind}?name=${encodeURIComponent(file.name)}`, file);
+        const existing = localMedia.get(result.url);
+        if (existing) URL.revokeObjectURL(existing);
+        localMedia.set(result.url, URL.createObjectURL(file));
+        if (imageBatch) {
+          addMediaOption(repoImage, result);
+          if (supportsBackgroundPool) addBackground(result.url);
+          if (!uploaded && (!supportsBackgroundPool || files.length === 1 || !backgroundImage.value.trim())) {
+            backgroundImage.value = result.url;
+            showBackgroundPreview();
+          }
+        } else {
+          addMediaOption(repoAudio, result);
+          repoAudio.value = result.url;
+          addSelectedAudio(result.url, result.name);
+        }
+        uploaded++;
+      } catch (error) {
+        if (error.status === 401) throw error;
+        const detail = error.name === "TimeoutError" || error instanceof TypeError ? "连接失败或超时。" : error.message;
+        message ||= `${file.name}：${detail}`;
+        if (error.status === 429) {
+          message = detail;
+          break;
+        }
+      }
     }
-    status.textContent = "素材已上传到仓库。保存背景和音乐后，访客可在站点部署完成时使用。";
+    if (message) status.setAttribute("data-error", "");
+    status.textContent = [`已上传 ${uploaded}/${files.length} 个文件。`, message,
+      uploaded ? "点击「保存背景和音乐」发布设置。" : ""].filter(Boolean).join(" ");
   });
 }
 
@@ -324,6 +387,7 @@ function readAppearanceInputs() {
   return {
     backgroundColor: backgroundColor.value,
     backgroundImage: backgroundImage.value.trim(),
+    backgroundImages: [...backgroundImages],
     backgroundFit: backgroundFit.value,
     glassTransparency: Number(glassSlider.value),
     tracks: Array.from(trackFields.children, (row) => ({
@@ -361,6 +425,8 @@ function showBackgroundPreview() {
 function showAppearanceInputs(settings) {
   backgroundColor.value = settings.backgroundColor;
   backgroundImage.value = settings.backgroundImage;
+  backgroundImages = [...settings.backgroundImages];
+  showBackgroundList();
   backgroundFit.value = settings.backgroundFit;
   glassSlider.value = settings.glassTransparency;
   glassValue.value = `${glassSlider.value}%`;
@@ -580,6 +646,7 @@ if (!apiUrl) {
           savedAppearance = {
             backgroundColor: appearance.settings.backgroundColor,
             backgroundImage: appearance.settings.backgroundImage,
+            backgroundImages: Array.isArray(appearance.settings.backgroundImages) ? appearance.settings.backgroundImages : [],
             backgroundFit: appearance.settings.backgroundFit === "contain" ? "contain" : "cover",
             glassTransparency: glassTransparency(appearance.settings.glassTransparency),
             tracks: appearance.settings.tracks,
@@ -587,9 +654,12 @@ if (!apiUrl) {
           byId("background-fit-settings").hidden = appearance.supportsBackgroundFit !== true;
           byId("glass-settings").hidden = appearance.supportsGlassTransparency !== true;
           supportsMediaLibrary = appearance.supportsMediaLibrary === true;
+          supportsBackgroundPool = appearance.supportsBackgroundPool === true;
           supportsHomepageEditor = appearance.supportsHomepageEditor === true;
           byId("image-library").hidden = !supportsMediaLibrary;
           byId("audio-library").hidden = !supportsMediaLibrary;
+          byId("background-pool").hidden = !supportsBackgroundPool;
+          byId("image-file").multiple = supportsBackgroundPool;
           mediaAvailability.textContent = supportsMediaLibrary ? "" : "仓库素材选择与上传需要新版 Cloudflare Worker。";
           appearanceSha = appearance.sha;
           showAppearanceInputs(savedAppearance);
@@ -597,6 +667,7 @@ if (!apiUrl) {
         if (mode === "notes" && requestedNote) await loadRequestedNote();
         unlocked = true;
         workspace.hidden = false;
+        logout.hidden = false;
         login.hidden = true;
         status.textContent = "已登录。";
         scheduleNotePreview();
@@ -609,7 +680,7 @@ if (!apiUrl) {
     }, { focus: mode === "style" ? backgroundColor : mode === "homepage" ? homeTitle : requestedNote ? noteSource : noteSelect });
   });
 
-  byId("editor-logout").addEventListener("click", () => {
+  logout.addEventListener("click", () => {
     if ((noteDirty() || appearanceDirty() || homepageDirty()) &&
         !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
     showLogin();
@@ -777,8 +848,13 @@ if (!apiUrl) {
   byId("use-repo-audio").addEventListener("click", () => {
     if (repoAudio.value) addSelectedAudio(repoAudio.value, repoAudio.selectedOptions[0].text);
   });
-  byId("image-file").addEventListener("change", (event) => uploadFile(event.currentTarget, "image", 8));
-  byId("audio-file").addEventListener("change", (event) => uploadFile(event.currentTarget, "audio", 16));
+  byId("add-background").addEventListener("click", () => {
+    const message = addBackground(backgroundImage.value.trim());
+    status.toggleAttribute("data-error", Boolean(message));
+    status.textContent = message || "已加入随机背景列表。";
+  });
+  byId("image-file").addEventListener("change", (event) => uploadFiles(event.currentTarget, "image", 8));
+  byId("audio-file").addEventListener("change", (event) => uploadFiles(event.currentTarget, "audio", 16));
   byId("refresh-media").addEventListener("click", () => run(async () => {
     await refreshMedia();
     status.textContent = "已刷新仓库素材。";

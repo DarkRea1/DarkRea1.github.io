@@ -64,7 +64,11 @@ function advance(step, play) {
 }
 
 export function applyAppearance(settings, resolveMedia = mediaUrl, randomStart = false) {
-  const image = resolveMedia(settings.backgroundImage);
+  const backgrounds = (Array.isArray(settings.backgroundImages) ? settings.backgroundImages : [])
+    .map((url) => resolveMedia(url))
+    .filter(Boolean);
+  const image = (randomStart && backgrounds[Math.floor(Math.random() * backgrounds.length)]) ||
+    resolveMedia(settings.backgroundImage) || backgrounds[0];
   document.documentElement.style.setProperty("--site-background-color",
     colorPattern.test(settings.backgroundColor) ? settings.backgroundColor : "#f2f4fb");
   document.documentElement.style.setProperty("--site-background-image",

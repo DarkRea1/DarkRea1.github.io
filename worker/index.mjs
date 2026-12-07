@@ -252,9 +252,14 @@ function validateAppearance(settings, origin) {
       !Array.isArray(settings.tracks) || settings.tracks.length > 20) {
     throw new RequestError(400, "请选择有效的背景色，曲目最多可添加 20 首。");
   }
+  const backgroundImages = settings.backgroundImages === undefined ? [] : settings.backgroundImages;
+  if (!Array.isArray(backgroundImages) || backgroundImages.length > 30) {
+    throw new RequestError(400, "随机背景最多可添加 30 张图片。");
+  }
   return {
     backgroundColor: settings.backgroundColor,
     backgroundImage: validateMediaUrl(settings.backgroundImage, origin, true),
+    backgroundImages: [...new Set(backgroundImages.map((url) => validateMediaUrl(url, origin)))],
     backgroundFit: settings.backgroundFit === "contain" ? "contain" : "cover",
     glassTransparency: Number.isInteger(settings.glassTransparency) && settings.glassTransparency >= 0 &&
       settings.glassTransparency <= 70 ? settings.glassTransparency : 22,
@@ -341,7 +346,7 @@ async function handle(request, env) {
       const { content, sha } = await readFile(env, appearancePath);
       return {
         settings: JSON.parse(content), sha, supportsBackgroundFit: true, supportsMediaLibrary: true,
-        supportsGlassTransparency: true, supportsHomepageEditor: true,
+        supportsGlassTransparency: true, supportsHomepageEditor: true, supportsBackgroundPool: true,
       };
     }
     if (request.method === "PUT") {
