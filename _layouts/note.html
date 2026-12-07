@@ -5,7 +5,8 @@ layout: default
   <nav class="note-nav" aria-label="笔记导航">
     <a href="{{ '/' | relative_url }}#notes">← 技术笔记</a>
     {% if site.editor_api_url != "" %}
-    <a href="{{ '/' | relative_url }}?edit={{ page.path | split: '/' | last | remove: '.md' | url_encode | escape }}#editor">在主页编辑</a>
+    <button id="open-editor" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor"
+      data-note-slug="{{ page.path | split: '/' | last | remove: '.md' | escape }}">编辑笔记</button>
     {% else %}
     <a href="{{ site.github_repository_url }}/edit/{{ site.publishing_branch }}/{{ page.path | uri_escape | escape }}">在 GitHub 编辑原文</a>
     {% endif %}
@@ -16,3 +17,7 @@ layout: default
     {{ content }}
   </article>
 </main>
+{% if site.editor_api_url != "" %}
+{% include home-editor.html %}
+<script type="module" src="{{ '/assets/editor.js' | relative_url }}"></script>
+{% endif %}
