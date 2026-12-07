@@ -1,6 +1,7 @@
 {
   "backgroundColor": "#7185d1",
   "backgroundImage": "/assets/backgrounds/135729843-p0-scale-5c9ec5cb6819a6838fc69a37.png",
+  "backgroundImages": [],
   "backgroundFit": "cover",
   "glassTransparency": 70,
   "tracks": [
@@ -15,6 +16,18 @@
     {
       "title": "诗心 - STAR BEAT!〜ホシノコドウ〜 (Piano Ver.)",
       "url": "/assets/music/star-beat-piano-ver-2b0daf1381d6024448c47fd0.mp3"
+    },
+    {
+      "title": "诗心 - Yes! BanG Dream! (Piano Ver.)",
+      "url": "/assets/music/yes-bang-dream-piano-ver-2ed6edf0af467b70f2d95e27.mp3"
+    },
+    {
+      "title": "诗心 - イントロダクション （Piano Ver.）",
+      "url": "/assets/music/piano-ver-e55de9b38593f3e0ed19b5e5.mp3"
+    },
+    {
+      "title": "诗心 - キミにもらったもの（Piano Ver.）",
+      "url": "/assets/music/piano-ver-afbb06c20f91f9ad285c9e6b.mp3"
     }
   ]
 }
