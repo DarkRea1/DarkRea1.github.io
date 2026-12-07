@@ -5,12 +5,16 @@
   "glassTransparency": 70,
   "tracks": [
     {
-      "title": "Poppin'Party - 新しい季節に",
-      "url": "/assets/music/poppin-party-42266005785779ac3ffc6c09.mp3"
+      "title": "诗心 - 1000回潤んだ空 (Piano Ver.)",
+      "url": "/assets/music/1000-piano-ver-701a7c0ec01cbfdb2d045ddc.mp3"
     },
     {
-      "title": "Poppin'Party - 雨上がり、キミと",
-      "url": "/assets/music/poppin-party-4ad93a5166ee96b41587190a.mp3"
+      "title": "诗心 - Light Delight (Piano Ver.)",
+      "url": "/assets/music/light-delight-piano-ver-5734c4ce11fad136d6c1bed2.mp3"
+    },
+    {
+      "title": "诗心 - STAR BEAT!〜ホシノコドウ〜 (Piano Ver.)",
+      "url": "/assets/music/star-beat-piano-ver-2b0daf1381d6024448c47fd0.mp3"
     }
   ]
 }
