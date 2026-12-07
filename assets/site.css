@@ -300,6 +300,35 @@ html:has(.editor-panel[open]) {
   width: min(72rem, calc(100% - 1rem));
 }
 
+.editor-panel[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#editor-login,
+#editor-workspace {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#editor-login,
+#editor-workspace,
+.editor-panel textarea {
+  scrollbar-width: none;
+}
+
+#editor-login::-webkit-scrollbar,
+#editor-workspace::-webkit-scrollbar,
+.editor-panel textarea::-webkit-scrollbar {
+  display: none;
+}
+
+#editor-logout[hidden] {
+  display: none;
+}
+
 .editor-panel.note-reader {
   width: min(58rem, calc(100% - 1rem));
 }
@@ -313,6 +342,7 @@ html:has(.editor-panel[open]) {
   box-sizing: border-box;
   width: 100%;
   height: min(75dvh, 62rem);
+  min-height: 0;
   margin-top: 0.75rem;
   border: 1px solid #c9d8ea;
   border-radius: 0.75rem;
@@ -376,7 +406,22 @@ html:has(.editor-panel[open]) {
 }
 
 .editor-heading {
+  flex: none;
   padding-block: 0.48rem;
+}
+
+#background-list {
+  margin-block: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+#background-list li + li {
+  margin-top: 0.35rem;
+}
+
+#background-list button {
+  margin-inline-start: 0.5rem;
 }
 
 .editor-heading-row,
