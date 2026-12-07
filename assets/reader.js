@@ -1,8 +1,11 @@
+import { openNoteEditor } from "./editor.js";
+
 const reader = document.querySelector("#note-reader");
 const title = document.querySelector("#reader-title");
 const status = document.querySelector("#reader-status");
 const fallback = document.querySelector("#reader-fallback");
 const frame = document.querySelector("#reader-content");
+const editButton = document.querySelector("#edit-read-note");
 let pending;
 let opener;
 
@@ -85,6 +88,9 @@ document.querySelector("#notes").addEventListener("click", (event) => {
   openNote(link);
 });
 document.querySelector("#close-reader").addEventListener("click", () => reader.close());
+editButton?.addEventListener("click", () => {
+  if (opener) openNoteEditor(opener.dataset.noteSlug, editButton);
+});
 reader.addEventListener("close", () => {
   pending?.abort();
   pending = undefined;

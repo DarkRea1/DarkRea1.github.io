@@ -107,6 +107,7 @@ h1, h2, h3 {
 }
 
 .home-tools button,
+.note-edit-trigger,
 .profile-link,
 .editor-panel button,
 #music-controls button {
@@ -124,6 +125,7 @@ h1, h2, h3 {
 }
 
 .home-tools button:hover,
+.note-edit-trigger:hover,
 .profile-link:hover,
 .editor-panel button:hover,
 #music-controls button:hover {
@@ -300,6 +302,11 @@ html:has(.editor-panel[open]) {
 
 .editor-panel.note-reader {
   width: min(58rem, calc(100% - 1rem));
+}
+
+.note-reader .editor-heading-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 #reader-content {

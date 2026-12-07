@@ -44,9 +44,12 @@ const repoImage = byId("repo-image");
 const repoAudio = byId("repo-audio");
 const mediaAvailability = byId("media-availability");
 const colorPresets = [...byId("background-colors").querySelectorAll("[data-color]")];
-const targetNote = new URLSearchParams(location.search).get("edit");
+const noteName = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const linkedNote = new URLSearchParams(location.search).get("edit") || "";
 const template = '---\ntitle: "笔记标题"\n---\n# 笔记标题\n\n';
 
+let requestedNote = noteName.test(linkedNote) ? linkedNote : "";
+let noteOpener;
 let credential = "";
 let unlocked = false;
 let busy = false;
@@ -166,6 +169,11 @@ async function loadNote(slug) {
   noteSource.value = file.content;
   publishedNote.hidden = true;
   scheduleNotePreview();
+}
+
+async function loadRequestedNote() {
+  if (requestedNote && requestedNote !== openNote) await loadNote(requestedNote);
+  requestedNote = "";
 }
 
 function noteDirty() {
@@ -501,6 +509,21 @@ function openEditor(view = "notes") {
   scheduleNotePreview();
 }
 
+export function openNoteEditor(slug, trigger = editorTrigger) {
+  if (busy || !noteName.test(slug || "")) return;
+  if (unlocked && openNote !== slug && noteDirty() &&
+      !confirm("切换文章会丢弃当前未保存的笔记草稿。继续吗？")) return;
+  noteOpener = trigger;
+  requestedNote = slug;
+  openEditor("notes");
+  if (unlocked && !workspace.hidden) {
+    run(async () => {
+      await loadRequestedNote();
+      status.textContent = "";
+    }, { focus: noteSource });
+  }
+}
+
 function clearAudition() {
   audition.pause();
   audition.removeAttribute("src");
@@ -509,14 +532,19 @@ function clearAudition() {
   auditionStatus.hidden = true;
 }
 
-editorTrigger.addEventListener("click", () => openEditor("notes"));
-styleTrigger.addEventListener("click", () => openEditor("style"));
+editorTrigger.addEventListener("click", () => {
+  if (editorTrigger.dataset.noteSlug) openNoteEditor(editorTrigger.dataset.noteSlug);
+  else openEditor("notes");
+});
+styleTrigger?.addEventListener("click", () => openEditor("style"));
 styleView.addEventListener("click", () => openEditor("style"));
 homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   clearAudition();
-  (mode === "notes" ? editorTrigger : styleTrigger).focus({ preventScroll: true });
+  const trigger = mode === "notes" ? noteOpener || editorTrigger : styleTrigger;
+  noteOpener = undefined;
+  trigger?.focus({ preventScroll: true });
 });
 
 if (!apiUrl) {
@@ -543,10 +571,12 @@ if (!apiUrl) {
       try {
         const { notes } = await api("/notes");
         if (!unlocked) {
-          const appearance = await api("/appearance");
           noteSelect.replaceChildren(new Option("新建笔记", ""),
             ...notes.map((note) => new Option(note + ".md", note)));
-          await loadNote(notes.includes(targetNote) ? targetNote : "");
+          await loadNote("");
+        }
+        if (!unlocked && styleTrigger) {
+          const appearance = await api("/appearance");
           savedAppearance = {
             backgroundColor: appearance.settings.backgroundColor,
             backgroundImage: appearance.settings.backgroundImage,
@@ -564,6 +594,7 @@ if (!apiUrl) {
           appearanceSha = appearance.sha;
           showAppearanceInputs(savedAppearance);
         }
+        if (mode === "notes" && requestedNote) await loadRequestedNote();
         unlocked = true;
         workspace.hidden = false;
         login.hidden = true;
@@ -575,7 +606,7 @@ if (!apiUrl) {
       }
       if (mode === "homepage") await loadHomepage();
       if (mode === "style" && supportsMediaLibrary && !mediaLoaded) await refreshMedia();
-    }, { focus: mode === "style" ? backgroundColor : mode === "homepage" ? homeTitle : noteSelect });
+    }, { focus: mode === "style" ? backgroundColor : mode === "homepage" ? homeTitle : requestedNote ? noteSource : noteSelect });
   });
 
   byId("editor-logout").addEventListener("click", () => {
@@ -583,6 +614,7 @@ if (!apiUrl) {
         !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
     showLogin();
     unlocked = false;
+    requestedNote = editorTrigger.dataset.noteSlug || (noteOpener ? openNote : "");
     loadNote("");
     trackFields.replaceChildren();
     clearAudition();
@@ -730,7 +762,7 @@ if (!apiUrl) {
       openNote = slug;
       noteSelect.value = slug;
       noteSlug.readOnly = true;
-      publishedNote.href = new URL(`notes/${encodeURIComponent(slug)}/`, location.origin + location.pathname);
+      publishedNote.href = new URL(`notes/${encodeURIComponent(slug)}/`, new URL(panel.dataset.homeUrl, location.href));
       publishedNote.hidden = false;
       status.textContent = "笔记已保存。GitHub Pages 部署完成后，公开文章和首页列表会更新。";
     });
@@ -808,6 +840,10 @@ if (!apiUrl) {
   });
 }
 
-if (location.hash === "#style") openEditor("style");
-else if (location.hash === "#editor" || targetNote) openEditor("notes");
-renderPublishedHomepageMarkdown();
+if (location.hash === "#style" && styleTrigger) openEditor("style");
+else if (requestedNote || location.hash === "#editor") {
+  const slug = requestedNote || editorTrigger.dataset.noteSlug;
+  if (slug) openNoteEditor(slug);
+  else openEditor("notes");
+}
+if (styleTrigger) renderPublishedHomepageMarkdown();
