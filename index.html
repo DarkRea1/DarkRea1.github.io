@@ -30,10 +30,12 @@ title: 个人主页
     <ul class="note-list">
       {% assign notes = site.notes | sort: 'title' %}
       {% for note in notes %}
+      {% unless note.hide_from_home == true %}
       <li>
         <a data-read-note data-note-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
         {% if note.description %}<p>{{ note.description | escape }}</p>{% endif %}
       </li>
+      {% endunless %}
       {% endfor %}
     </ul>
 

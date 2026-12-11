@@ -356,14 +356,28 @@ html:has(.editor-panel[open]) {
 .music-drawer {
   position: fixed;
   z-index: 3;
+  inset: auto;
   top: 50%;
   left: 0;
   transform: translateY(-50%);
-  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
   align-items: center;
 }
 
-.music-toggle {
+.music-drawer:not([popover]) {
+  display: flex;
+}
+
+.music-drawer:popover-open {
+  display: flex;
+}
+
+.music-drawer .music-toggle {
   min-width: 2.15rem;
   min-height: 3rem;
   padding: 0.35rem;
