@@ -48,10 +48,11 @@ const repoAudio = byId("repo-audio");
 const mediaAvailability = byId("media-availability");
 const colorPresets = [...byId("background-colors").querySelectorAll("[data-color]")];
 const noteName = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const standaloneNote = editorTrigger.dataset.noteSlug || "";
 const linkedNote = new URLSearchParams(location.search).get("edit") || "";
 const template = '---\ntitle: "笔记标题"\n---\n# 笔记标题\n\n';
 
-let requestedNote = noteName.test(linkedNote) ? linkedNote : "";
+let requestedNote = noteName.test(linkedNote) ? standaloneNote || linkedNote : "";
 let noteOpener;
 let credential = "";
 let unlocked = false;
@@ -575,7 +576,7 @@ function openEditor(view = "notes") {
       await loadHomepage();
       status.textContent = "";
     }, { focus: homeTitle });
-    else (style ? backgroundColor : noteSelect).focus();
+    else (style ? backgroundColor : standaloneNote ? noteSource : noteSelect).focus();
     if (style && supportsMediaLibrary && !mediaLoaded) run(async () => {
       await refreshMedia();
       status.textContent = "";
@@ -585,7 +586,7 @@ function openEditor(view = "notes") {
 }
 
 export function openNoteEditor(slug, trigger = editorTrigger) {
-  if (busy || !noteName.test(slug || "")) return;
+  if (busy || !noteName.test(slug || "") || (standaloneNote && slug !== standaloneNote)) return;
   if (unlocked && openNote !== slug && noteDirty() &&
       !confirm("切换文章会丢弃当前未保存的笔记草稿。继续吗？")) return;
   noteOpener = trigger;
@@ -608,9 +609,10 @@ function clearAudition() {
 }
 
 editorTrigger.addEventListener("click", () => {
-  if (editorTrigger.dataset.noteSlug) openNoteEditor(editorTrigger.dataset.noteSlug);
+  if (standaloneNote) openNoteEditor(standaloneNote);
   else openEditor("notes");
 });
+byId("note-file-controls").hidden = Boolean(standaloneNote);
 styleTrigger?.addEventListener("click", () => openEditor("style"));
 styleView.addEventListener("click", () => openEditor("style"));
 homeView.addEventListener("click", () => openEditor("homepage"));
@@ -645,11 +647,16 @@ if (!apiUrl) {
 
     run(async () => {
       try {
-        const { notes } = await api("/notes");
-        if (!unlocked) {
-          noteSelect.replaceChildren(new Option("新建笔记", ""),
-            ...notes.map((note) => new Option(note + ".md", note)));
-          await loadNote("");
+        if (standaloneNote) {
+          if (unlocked) await api(`/notes/${encodeURIComponent(standaloneNote)}`);
+          else await loadNote(standaloneNote);
+        } else {
+          const { notes } = await api("/notes");
+          if (!unlocked) {
+            noteSelect.replaceChildren(new Option("新建笔记", ""),
+              ...notes.map((note) => new Option(note + ".md", note)));
+            await loadNote("");
+          }
         }
         if (!unlocked && styleTrigger) {
           const appearance = await api("/appearance");
@@ -695,7 +702,7 @@ if (!apiUrl) {
         !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
     showLogin();
     unlocked = false;
-    requestedNote = editorTrigger.dataset.noteSlug || (noteOpener ? openNote : "");
+    requestedNote = standaloneNote || (noteOpener ? openNote : "");
     loadNote("");
     trackFields.replaceChildren();
     clearAudition();
@@ -751,6 +758,7 @@ if (!apiUrl) {
   });
 
   noteSelect.addEventListener("change", () => {
+    if (standaloneNote) return;
     const slug = noteSelect.value;
     noteSelect.value = openNote;
     if (noteDirty() && !confirm("切换文章会丢弃当前未保存的笔记草稿。继续吗？")) return;
@@ -761,6 +769,7 @@ if (!apiUrl) {
   });
 
   byId("note-file").addEventListener("change", (event) => {
+    if (standaloneNote) return;
     const input = event.currentTarget;
     const file = input.files[0];
     input.value = "";
@@ -840,7 +849,8 @@ if (!apiUrl) {
       status.textContent = "当前笔记没有待保存的修改。";
       return;
     }
-    const slug = noteSlug.value;
+    if (standaloneNote && openNote !== standaloneNote) return;
+    const slug = standaloneNote || noteSlug.value;
     const content = noteSource.value;
     run(async () => {
       const result = await api(`/notes/${encodeURIComponent(slug)}`, { content, sha: noteSha });
@@ -937,7 +947,7 @@ if (!apiUrl) {
 
 if (location.hash === "#style" && styleTrigger) openEditor("style");
 else if (requestedNote || location.hash === "#editor") {
-  const slug = requestedNote || editorTrigger.dataset.noteSlug;
+  const slug = standaloneNote || requestedNote;
   if (slug) openNoteEditor(slug);
   else openEditor("notes");
 }

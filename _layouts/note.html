@@ -3,7 +3,6 @@ layout: default
 ---
 <header>
   <nav class="note-nav" aria-label="笔记导航">
-    <a href="{{ '/' | relative_url }}#notes">← 技术笔记</a>
     {% if site.editor_api_url != "" %}
     <button id="open-editor" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor"
       data-note-slug="{{ page.path | split: '/' | last | remove: '.md' | escape }}">编辑笔记</button>

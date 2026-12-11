@@ -118,10 +118,35 @@ export function bringMusicToFront() {
 function setUpMusicDrawer() {
   const toggle = document.querySelector("#music-toggle");
   const panel = document.querySelector("#music-panel");
+  const positionKey = "homepage-music-position";
+  let position;
+  let drag;
+  let skipClick = false;
   let hovering = false;
   let openedByButton = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(positionKey));
+    if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) position = saved;
+  } catch {
+    // Dragging also works without saved preferences.
+  }
+
+  const layout = () => {
+    const { width, height } = toggle.getBoundingClientRect();
+    const xLimit = Math.max(0, document.documentElement.clientWidth - width);
+    const yLimit = Math.max(0, window.innerHeight - height);
+    const x = Math.min(xLimit, Math.max(0, position?.x ?? 0));
+    const y = Math.min(yLimit, Math.max(0, position?.y ?? yLimit / 2));
+    drawer.style.left = `${x}px`;
+    drawer.style.top = `${y}px`;
+    drawer.style.transform = "none";
+    drawer.toggleAttribute("data-open-left", x > xLimit / 2);
+    drawer.toggleAttribute("data-open-up", y > yLimit / 2);
+    drawer.style.setProperty("--music-panel-width", `${Math.max(x, xLimit - x)}px`);
+    drawer.style.setProperty("--music-panel-height", `${Math.max(y, yLimit - y) + height}px`);
+  };
   const update = () => {
-    const open = hovering || openedByButton;
+    const open = !drag?.moved && (hovering || openedByButton);
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
   };
@@ -135,7 +160,51 @@ function setUpMusicDrawer() {
     if (!openedByButton && panel.contains(document.activeElement)) toggle.focus({ preventScroll: true });
     update();
   });
-  toggle.addEventListener("click", () => {
+  toggle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    skipClick = false;
+    const { left, top } = toggle.getBoundingClientRect();
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top, moved: false };
+    toggle.setPointerCapture(event.pointerId);
+  });
+  toggle.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      hovering = false;
+      openedByButton = false;
+      drawer.setAttribute("data-dragging", "");
+      update();
+    }
+    position = { x: drag.left + dx, y: drag.top + dy };
+    layout();
+  });
+  const finishDrag = (event) => {
+    if (event.pointerId !== drag?.id) return;
+    if (drag.moved) {
+      skipClick = true;
+      const { left, top } = toggle.getBoundingClientRect();
+      position = { x: left, y: top };
+      try {
+        localStorage.setItem(positionKey, JSON.stringify(position));
+      } catch {
+        // The position stays available for the current page.
+      }
+    }
+    drag = undefined;
+    drawer.removeAttribute("data-dragging");
+    update();
+  };
+  toggle.addEventListener("pointerup", finishDrag);
+  toggle.addEventListener("lostpointercapture", finishDrag);
+  toggle.addEventListener("click", (event) => {
+    if (skipClick && event.detail) {
+      skipClick = false;
+      return;
+    }
     openedByButton = !openedByButton && (hovering || panel.hidden);
     hovering = false;
     update();
@@ -154,6 +223,8 @@ function setUpMusicDrawer() {
     toggle.focus({ preventScroll: true });
   });
   bringMusicToFront();
+  layout();
+  window.addEventListener("resize", layout);
 }
 
 async function startMusic() {
