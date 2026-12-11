@@ -1,5 +1,5 @@
-import { appearanceReady, applyAppearance, applyGlassTransparency, glassTransparency, mediaUrl } from "./appearance.js";
-import { frontMatter, markdownContinuation } from "./markdown-editing.js";
+import { appearanceReady, applyAppearance, applyGlassTransparency, bringMusicToFront, glassTransparency, mediaUrl } from "./appearance.js";
+import { frontMatter, markdownContinuation, noteHomeVisibility, setNoteHomeVisibility } from "./markdown-editing.js";
 
 const byId = (id) => document.getElementById(id);
 const panel = byId("editor");
@@ -14,6 +14,7 @@ const passwordToggle = byId("toggle-password");
 const noteSelect = byId("note-select");
 const noteSlug = byId("note-slug");
 const noteSource = byId("note-source");
+const hideFromHome = byId("note-hide-home");
 const noteEditor = byId("note-editor");
 const notePreview = byId("note-preview");
 const notePreviewPane = byId("note-preview-pane");
@@ -173,6 +174,7 @@ async function loadNote(slug) {
   noteSlug.value = slug;
   noteSlug.readOnly = Boolean(slug);
   noteSource.value = file.content;
+  syncNoteHomeVisibility();
   publishedNote.hidden = true;
   scheduleNotePreview();
 }
@@ -184,6 +186,12 @@ async function loadRequestedNote() {
 
 function noteDirty() {
   return noteSource.value !== savedNote || (!openNote && Boolean(noteSlug.value));
+}
+
+function syncNoteHomeVisibility() {
+  const hidden = noteHomeVisibility(noteSource.value);
+  hideFromHome.disabled = hidden === null;
+  hideFromHome.checked = hidden === true;
 }
 
 function getMarkdownParser() {
@@ -560,6 +568,7 @@ function openEditor(view = "notes") {
     status.removeAttribute("data-error");
   }
   if (!panel.open) panel.showModal();
+  bringMusicToFront();
   if (!login.hidden) passwordInput.focus();
   else if (!workspace.hidden) {
     if (home) run(async () => {
@@ -607,6 +616,7 @@ styleView.addEventListener("click", () => openEditor("style"));
 homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
+  bringMusicToFront();
   clearAudition();
   const trigger = mode === "notes" ? noteOpener || editorTrigger : styleTrigger;
   noteOpener = undefined;
@@ -779,6 +789,7 @@ if (!apiUrl) {
         noteSlug.value = slug;
       }
       noteSource.value = source;
+      syncNoteHomeVisibility();
       scheduleNotePreview();
       status.textContent = "Markdown 已导入。检查文件名和正文后，可保存并发布。";
     }, { focus: noteSource });
@@ -792,7 +803,13 @@ if (!apiUrl) {
     scheduleNotePreview();
   });
 
-  noteSource.addEventListener("input", () => scheduleNotePreview(180));
+  noteSource.addEventListener("input", () => {
+    syncNoteHomeVisibility();
+    scheduleNotePreview(180);
+  });
+  hideFromHome.addEventListener("change", () => {
+    noteSource.value = setNoteHomeVisibility(noteSource.value, hideFromHome.checked);
+  });
 
   noteSource.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -835,7 +852,9 @@ if (!apiUrl) {
       noteSlug.readOnly = true;
       publishedNote.href = new URL(`notes/${encodeURIComponent(slug)}/`, new URL(panel.dataset.homeUrl, location.href));
       publishedNote.hidden = false;
-      status.textContent = "笔记已保存。GitHub Pages 部署完成后，公开文章和首页列表会更新。";
+      status.textContent = noteHomeVisibility(content)
+        ? "笔记已保存。部署后将从首页隐藏，文章链接仍可访问。"
+        : "笔记已保存。GitHub Pages 部署完成后，公开文章和首页列表会更新。";
     });
   });
 

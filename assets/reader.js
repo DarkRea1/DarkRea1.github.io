@@ -1,4 +1,5 @@
 import { openNoteEditor } from "./editor.js";
+import { bringMusicToFront } from "./appearance.js";
 
 const reader = document.querySelector("#note-reader");
 const title = document.querySelector("#reader-title");
@@ -63,6 +64,7 @@ async function openNote(link) {
   fallback.hidden = true;
   frame.hidden = true;
   if (!reader.open) reader.showModal();
+  bringMusicToFront();
 
   try {
     const response = await fetch(link.href, { signal: controller.signal, mode: "same-origin" });
@@ -93,6 +95,7 @@ editButton?.addEventListener("click", () => {
   if (opener) openNoteEditor(opener.dataset.noteSlug, editButton);
 });
 reader.addEventListener("close", () => {
+  bringMusicToFront();
   pending?.abort();
   pending = undefined;
   frame.removeAttribute("srcdoc");

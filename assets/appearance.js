@@ -7,6 +7,8 @@ const select = document.querySelector("#music-track");
 const repeat = document.querySelector("#music-repeat");
 const shuffle = document.querySelector("#music-shuffle");
 const musicStatus = document.querySelector("#music-status");
+const drawer = document.querySelector("#music");
+const drawerHome = drawer?.parentElement;
 
 export function glassTransparency(value) {
   return Number.isInteger(value) && value >= 0 && value <= 70 ? value : 22;
@@ -101,8 +103,19 @@ export function applyAppearance(settings, resolveMedia = mediaUrl, randomStart =
   }
 }
 
+export function bringMusicToFront() {
+  if (!drawer?.showPopover) return;
+  const dialog = [...document.querySelectorAll(".editor-panel:modal")].at(-1);
+  const container = dialog || drawerHome;
+  if (drawer.parentElement !== container) {
+    if (drawer.matches(":popover-open")) drawer.hidePopover();
+    container.append(drawer);
+  }
+  drawer.popover = "manual";
+  if (!drawer.matches(":popover-open")) drawer.showPopover();
+}
+
 function setUpMusicDrawer() {
-  const drawer = document.querySelector("#music");
   const toggle = document.querySelector("#music-toggle");
   const panel = document.querySelector("#music-panel");
   let hovering = false;
@@ -123,7 +136,7 @@ function setUpMusicDrawer() {
     update();
   });
   toggle.addEventListener("click", () => {
-    openedByButton = panel.hidden;
+    openedByButton = !openedByButton && (hovering || panel.hidden);
     hovering = false;
     update();
   });
@@ -134,11 +147,13 @@ function setUpMusicDrawer() {
   });
   drawer.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || panel.hidden) return;
+    event.preventDefault();
     hovering = false;
     openedByButton = false;
     update();
     toggle.focus({ preventScroll: true });
   });
+  bringMusicToFront();
 }
 
 async function startMusic() {

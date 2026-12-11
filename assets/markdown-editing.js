@@ -1,4 +1,20 @@
-export const frontMatter = /^---[ \t]*\n(?:[^\n]*\n)*?---[ \t]*(?:\n|$)/;
+export const frontMatter = /^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/;
+const homeVisibility = /^hide_from_home[ \t]*:[ \t]*([^\r\n]*)/gm;
+
+export function noteHomeVisibility(source) {
+  const header = source.match(frontMatter)?.[0];
+  if (!header) return null;
+  const setting = [...header.matchAll(homeVisibility)].at(-1)?.[1];
+  return /^(?:true|yes|on)(?:[ \t]+#.*)?[ \t]*$/i.test(setting ?? "");
+}
+
+export function setNoteHomeVisibility(source, hidden) {
+  return source.replace(frontMatter, (header) => {
+    const clean = header.replace(/^hide_from_home[ \t]*:[^\r\n]*\r?\n/gm, "");
+    if (!hidden) return clean;
+    return clean.replace(/\r?\n/, (newline) => `${newline}hide_from_home: true${newline}`);
+  });
+}
 
 function insideFence(lines) {
   let open;
