@@ -1,10 +1,12 @@
 ---
 layout: default
 ---
+{% if site.editor_api_url != "" %}
+<button id="open-login" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="登录" data-editor-locked></button>
+{% endif %}
 <header>
   <nav class="note-nav" aria-label="笔记导航">
     {% if site.editor_api_url != "" %}
-    <button id="open-login" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor" data-editor-locked>登录</button>
     <a class="note-edit-trigger" href="{{ '/' | relative_url }}" data-editor-unlocked hidden>返回主页</a>
     <button id="open-editor" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor"
       data-note-slug="{{ page.path | split: '/' | last | remove: '.md' | escape }}" data-editor-unlocked hidden>编辑笔记</button>
@@ -14,9 +16,13 @@ layout: default
   </nav>
 </header>
 <main>
+  {% if page.hide_from_home == true %}
+  <article class="markdown" id="hidden-note-body" data-editor-unlocked hidden></article>
+  {% else %}
   <article class="markdown">
     {{ content }}
   </article>
+  {% endif %}
 </main>
 {% if site.editor_api_url != "" %}
 {% include home-editor.html %}
