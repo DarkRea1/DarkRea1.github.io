@@ -7,7 +7,15 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 
 假设一条线网要把上片的输出接到下片的两个输入。直觉上，可以在离上片输出最近的地方跨片。可如果下片正对的位置恰好挡着一个宏单元呢？如果相邻线网也想用同一个端子呢？七篇论文可以围绕这个小例子连起来读。前两篇说明物理上能怎么连、实验上能测什么，中间四篇逐步放开算法能做的决定，最后一篇讨论机器学习可以在哪一步介入。
 
+## 中文对照
+
+[工艺、基准与布局]({{ '/notes/3d-ic-routing/translation-foundations/' | relative_url }}) · [端子分配、布线与预测]({{ '/notes/3d-ic-routing/translation-routing/' | relative_url }})
+
+Open3DBench 附摘要和第 IV-F 节译文。其余六篇各附中文题名、短句节译和方法或实验导读。
+
 ## 1. 四层晶圆堆叠：先画出一条跨片连接
+
+[中文对照]({{ '/notes/3d-ic-routing/translation-foundations/' | relative_url }}#wafer-stacking)
 
 **C. L. Lu 等，VLSI Symposium 2023**  
 *4-Layer Wafer on Wafer Stacking Demonstration with Face to Face/Face to Back Stacked Flexibility Using Hybrid Bond/TSV-Middle for Various 3D Integration*
@@ -18,6 +26,8 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 
 ## 2. Open3DBench：先知道怎么算布得好
 
+[中文对照]({{ '/notes/3d-ic-routing/translation-foundations/' | relative_url }}#open3dbench)
+
 **Yunqi Shi 等，arXiv 2025，2026 年修订**  
 *Open3DBench: Open-Source Benchmark for 3D-IC Backend Implementation and PPA Evaluation*
 
@@ -26,6 +36,8 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 **读后感。** 我会先看流程图，再沿着一个设计从布局结果读到时序报告。总线长统计的是所有线网，一条关键路径只经过其中一小部分，二者完全可能朝不同方向变化。这也是把本文排在算法之前的原因：看到后文的“改善 5%”，先问清它量的是哪一步的什么变化。[论文](https://arxiv.org/abs/2503.12946) · [代码与数据](https://github.com/lamda-bbo/Open3DBench)
 
 ## 3. 异构双片布局：端子应该跟谁一起移动？
+
+[中文对照]({{ '/notes/3d-ic-routing/translation-foundations/' | relative_url }}#mixed-size-placement)
 
 **Yan-Jen Chen 等，DAC 2024**  
 *Mixed-Size 3D Analytical Placement with Heterogeneous Technology Nodes*
@@ -36,14 +48,18 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 
 ## 4. BTAssign：布局固定以后，只改端子能省下多少线？
 
+[中文对照]({{ '/notes/3d-ic-routing/translation-routing/' | relative_url }}#btassign)
+
 **Liu 等，ISPD 2024**  
 *Routing-aware Legal Hybrid Bonding Terminal Assignment for 3D Face-to-Face Stacked ICs*
 
-**总结。** 固定分片与布局后，每条跨片线网都要取得合法端子，多条线网还可能争用同一位置。作者将其建模为广义分配问题，用迭代分治兼顾合法性与布线代价。在 18 个开源设计、不同跨片线网密度的实验中，相对论文的对照流程，详细布线后的线长改善约 1%–5%。
+**总结。** 固定分片与布局后，每条跨片线网都要取得合法端子，多条线网还可能争用同一位置。作者将其建模为广义分配问题，用迭代分治兼顾合法性与布线代价。作者用六个开源电路和三种布局方案组成 18 个测试实例。相对 viaLegal，论文报告 FastRoute 布线线长改善约 1%–5%。
 
 **读后感。** 这篇把一个容易讲清楚的直觉变成了可检验的问题。假设甲、乙都想用端子 A，甲改用 B 只需多走一小段，乙改用 B 却要绕开整个宏单元。那么谁先到 A 对总线长很重要。我会优先复现这篇：固定输入布局和后端，只替换分配器，就能追踪改善具体来自哪些线网。[论文](https://doi.org/10.1145/3626184.3633322) · [实现](https://github.com/Lusica1031/BTAssign)
 
 ## 5. H3D：允许布线器决定在哪里跨片、跨几次
+
+[中文对照]({{ '/notes/3d-ic-routing/translation-routing/' | relative_url }}#h3d)
 
 **Yuxuan Zhao 等，ICCAD 2025**  
 *H3D: Heterogeneous Resources Aware Global Router for Face-to-Face Bonded 3D ICs*
@@ -54,6 +70,8 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 
 ## 6. DRG-3D：什么时候值得借另一片的金属层？
 
+[中文对照]({{ '/notes/3d-ic-routing/translation-routing/' | relative_url }}#drg-3d)
+
 **Yuan-Hsiang Lu 等，ASP-DAC 2026**  
 *Differentiable Tier Assignment for Timing and Congestion-Aware Routing in 3D ICs*
 
@@ -62,6 +80,8 @@ description: "从四层晶圆堆叠读到热点预测，追踪一条线网在哪
 **读后感。** 读这篇时，我会在纸上比较两条路：留在原片，要挤过一段拥塞通道；借另一片，要付出去和回的跨片代价。DRG-3D 的目标函数让这种取舍可以算出来。它也给学习式方法出了道好题：如果换上学习模型，应给它完全相同的候选路径，再看它能否选得更好。否则，扩大候选集本身就可能解释收益。[论文](https://doi.org/10.1109/ASP-DAC66049.2026.11420682) · [作者报告](https://www.aspdac.com/aspdac2026/archive/pdf/3E-5.pdf)
 
 ## 7. RouteNet：如果只能检查少数区域，先看哪里？
+
+[中文对照]({{ '/notes/3d-ic-routing/translation-routing/' | relative_url }}#routenet)
 
 **Zhiyao Xie 等，ICCAD 2018**  
 *RouteNet: Routability Prediction for Mixed-Size Designs Using Convolutional Neural Network*
