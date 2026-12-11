@@ -48,10 +48,11 @@
             <label for="note-source">Markdown 源码</label>
             <textarea id="note-source" rows="16" spellcheck="false" aria-describedby="note-edit-help" required></textarea>
           </div>
+          <button id="note-scroll-sync" type="button" aria-pressed="true" aria-controls="note-source note-preview">同步滚动</button>
           <section id="note-preview-pane" class="markdown-pane" aria-labelledby="note-preview-title">
             <h3 id="note-preview-title">实时预览</h3>
             <p id="note-preview-error" role="status" hidden></p>
-            <iframe id="note-preview" title="Markdown 实时预览" sandbox></iframe>
+            <iframe id="note-preview" title="Markdown 实时预览" sandbox="allow-same-origin"></iframe>
           </section>
         </div>
         <p id="note-edit-help" class="editor-help">Enter 自动续写表格和列表，Shift + Enter 普通换行。标题写在顶部的 <code>title</code> 一行。</p>

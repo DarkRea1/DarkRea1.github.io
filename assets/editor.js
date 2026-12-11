@@ -17,6 +17,7 @@ const noteSource = byId("note-source");
 const hideFromHome = byId("note-hide-home");
 const noteEditor = byId("note-editor");
 const notePreview = byId("note-preview");
+const noteScrollSync = byId("note-scroll-sync");
 const notePreviewPane = byId("note-preview-pane");
 const notePreviewError = byId("note-preview-error");
 const previewButton = byId("preview-note");
@@ -64,6 +65,8 @@ let appearanceSha = null;
 let savedAppearance;
 let markdownParser;
 let previewTimer;
+let previewScrollProgress = 0;
+const syncedScrollPositions = new WeakMap();
 let mode = "notes";
 let supportsMediaLibrary = false;
 let supportsHomepageEditor = false;
@@ -175,6 +178,8 @@ async function loadNote(slug) {
   noteSlug.value = slug;
   noteSlug.readOnly = Boolean(slug);
   noteSource.value = file.content;
+  noteSource.scrollTop = 0;
+  previewScrollProgress = 0;
   syncNoteHomeVisibility();
   publishedNote.hidden = true;
   scheduleNotePreview();
@@ -227,6 +232,61 @@ async function renderNotePreview() {
 <style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
 <main>${markdown.render(body)}</main></html>`;
 }
+
+function scrollRange(element) {
+  return Math.max(0, element.scrollHeight - element.clientHeight);
+}
+
+function scrollProgress(element) {
+  const range = scrollRange(element);
+  return range ? Math.min(1, Math.max(0, element.scrollTop / range)) : 0;
+}
+
+function setScrollProgress(element, progress) {
+  const before = element.scrollTop;
+  element.scrollTop = progress * scrollRange(element);
+  if (element.scrollTop !== before) syncedScrollPositions.set(element, element.scrollTop);
+}
+
+function wasSyncedScroll(element) {
+  const expected = syncedScrollPositions.get(element);
+  syncedScrollPositions.delete(element);
+  return expected === element.scrollTop;
+}
+
+function noteScrollIsLinked() {
+  return noteScrollSync.getAttribute("aria-pressed") === "true" && !notePreviewPane.hidden;
+}
+
+function alignPreview() {
+  const preview = notePreview.contentDocument?.scrollingElement;
+  if (!preview) return;
+  previewScrollProgress = scrollProgress(noteSource);
+  setScrollProgress(preview, previewScrollProgress);
+}
+
+notePreview.addEventListener("load", () => {
+  const doc = notePreview.contentDocument;
+  const preview = doc?.scrollingElement;
+  if (!preview || !doc.querySelector("main")) return;
+  doc.addEventListener("scroll", () => {
+    if (wasSyncedScroll(preview)) return;
+    previewScrollProgress = scrollProgress(preview);
+    if (noteScrollIsLinked() && scrollRange(preview)) setScrollProgress(noteSource, previewScrollProgress);
+  }, { passive: true });
+  if (noteScrollIsLinked()) alignPreview();
+  else setScrollProgress(preview, previewScrollProgress);
+});
+
+noteSource.addEventListener("scroll", () => {
+  if (!wasSyncedScroll(noteSource) && noteScrollIsLinked() && scrollRange(noteSource)) alignPreview();
+}, { passive: true });
+
+noteScrollSync.addEventListener("click", () => {
+  const enabled = !noteScrollIsLinked();
+  noteScrollSync.setAttribute("aria-pressed", String(enabled));
+  if (enabled) alignPreview();
+});
 
 function addTrack(track = { title: "", url: "" }) {
   if (trackFields.children.length >= 20) {

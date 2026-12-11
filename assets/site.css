@@ -658,9 +658,25 @@ html:has(.editor-panel[open]) {
   color: #9a3412;
 }
 
+#note-scroll-sync {
+  justify-self: center;
+  align-self: center;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.82rem;
+}
+
+#note-scroll-sync[aria-pressed="true"] {
+  background: #dceaff;
+  border-color: #acc9f0;
+}
+
+.markdown-panes:has(#note-preview-pane[hidden]) #note-scroll-sync {
+  display: none;
+}
+
 @media (min-width: 800px) {
   .markdown-panes:has(#note-preview-pane:not([hidden])) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
 }
 
