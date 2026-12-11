@@ -3,6 +3,7 @@ import { frontMatter, markdownContinuation, noteHomeVisibility, setNoteHomeVisib
 
 const byId = (id) => document.getElementById(id);
 const panel = byId("editor");
+const loginTrigger = byId("open-login");
 const editorTrigger = byId("open-editor");
 const styleTrigger = byId("open-style");
 const status = byId("editor-status");
@@ -130,6 +131,14 @@ function showLogin() {
   workspace.hidden = true;
   logout.hidden = true;
   login.hidden = false;
+  updateEditorAccess(false);
+}
+
+function updateEditorAccess(authenticated) {
+  loginTrigger.hidden = authenticated;
+  document.querySelectorAll("[data-editor-unlocked]").forEach((element) => {
+    element.hidden = !authenticated;
+  });
 }
 
 async function run(action, { focus } = {}) {
@@ -617,8 +626,8 @@ function openEditor(view = "notes") {
   panel.dataset.mode = mode;
   const style = mode === "style";
   const home = mode === "homepage";
-  byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : "编辑笔记";
-  contentViews.hidden = mode === "notes";
+  byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : mode === "login" ? "登录" : "编辑笔记";
+  contentViews.hidden = !style && !home;
   styleView.setAttribute("aria-pressed", String(style));
   homeView.setAttribute("aria-pressed", String(home));
   appearanceEditor.hidden = !style;
@@ -668,6 +677,7 @@ function clearAudition() {
   auditionStatus.hidden = true;
 }
 
+loginTrigger.addEventListener("click", () => openEditor("login"));
 editorTrigger.addEventListener("click", () => {
   if (standaloneNote) openNoteEditor(standaloneNote);
   else openEditor("notes");
@@ -680,7 +690,8 @@ byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   bringMusicToFront();
   clearAudition();
-  const trigger = mode === "notes" ? noteOpener || editorTrigger : styleTrigger;
+  const trigger = editorTrigger.hidden ? loginTrigger : mode === "notes" ? noteOpener || editorTrigger :
+    mode === "login" ? editorTrigger : styleTrigger;
   noteOpener = undefined;
   trigger?.focus({ preventScroll: true });
 });
@@ -746,7 +757,12 @@ if (!apiUrl) {
         workspace.hidden = false;
         logout.hidden = false;
         login.hidden = true;
+        updateEditorAccess(true);
         status.textContent = "已登录。";
+        if (mode === "login") {
+          panel.close();
+          return;
+        }
         scheduleNotePreview();
       } catch (error) {
         credential = "";

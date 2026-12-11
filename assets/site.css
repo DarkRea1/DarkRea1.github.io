@@ -132,7 +132,9 @@ h1, h2, h3 {
   background: #f8fbff;
 }
 
-.profile-link[hidden] {
+.profile-link[hidden],
+[data-editor-locked][hidden],
+[data-editor-unlocked][hidden] {
   display: none;
 }
 
