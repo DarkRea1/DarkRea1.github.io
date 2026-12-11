@@ -367,6 +367,7 @@ html:has(.editor-panel[open]) {
   color: inherit;
   overflow: visible;
   align-items: center;
+  width: max-content;
 }
 
 .music-drawer:not([popover]) {
@@ -382,20 +383,39 @@ html:has(.editor-panel[open]) {
   min-height: 3rem;
   padding: 0.35rem;
   border: 1px solid var(--glass-stroke);
-  border-radius: 0 1rem 1rem 0;
+  border-radius: 1rem;
   background: #f5f9ffe8;
   color: var(--accent);
   box-shadow: 0 3px 14px #26375b36;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.music-drawer[data-dragging] .music-toggle {
+  cursor: grabbing;
 }
 
 .music-panel {
+  position: absolute;
+  top: 0;
+  left: 100%;
   box-sizing: border-box;
-  width: min(19rem, calc(100vw - 2.75rem));
-  max-height: 72dvh;
+  width: min(19rem, var(--music-panel-width, calc(100vw - 2.75rem)));
+  max-height: min(72dvh, var(--music-panel-height, 50dvh));
   overflow: auto;
   padding: 0.85rem 1rem;
   border-radius: 1rem;
+}
+
+.music-drawer[data-open-left] .music-panel {
+  left: auto;
+  right: 100%;
+}
+
+.music-drawer[data-open-up] .music-panel {
+  top: auto;
+  bottom: 0;
 }
 
 .music-panel h2 {
@@ -692,13 +712,6 @@ html:has(.editor-panel[open]) {
   .home-grid {
     grid-template-columns: 1fr;
     grid-template-areas: "projects" "notes";
-  }
-
-  .music-drawer {
-    top: auto;
-    bottom: 1rem;
-    align-items: flex-end;
-    transform: none;
   }
 
   .home-header > h1 {

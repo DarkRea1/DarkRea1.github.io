@@ -27,14 +27,16 @@
     <form id="note-editor" hidden>
       <fieldset>
         <legend>编辑 Markdown</legend>
-        <label for="note-select">文章</label>
-        <select id="note-select">
-          <option value="">新建笔记</option>
-        </select>
-        <label for="note-file">导入本地 Markdown</label>
-        <input id="note-file" type="file" accept=".md,.markdown,text/markdown">
-        <label for="note-slug">文件名</label>
-        <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
+        <div id="note-file-controls">
+          <label for="note-select">文章</label>
+          <select id="note-select">
+            <option value="">新建笔记</option>
+          </select>
+          <label for="note-file">导入本地 Markdown</label>
+          <input id="note-file" type="file" accept=".md,.markdown,text/markdown">
+          <label for="note-slug">文件名</label>
+          <input id="note-slug" autocomplete="off" placeholder="my-note" required pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80">
+        </div>
         <div class="editor-row">
           <button type="submit">保存并发布</button>
           <button id="preview-note" type="button" aria-controls="note-preview-pane" aria-expanded="true">关闭预览</button>
