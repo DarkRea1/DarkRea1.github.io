@@ -749,3 +749,21 @@ html:has(.editor-panel[open]) {
     backdrop-filter: none;
   }
 }
+
+#open-login {
+  position: fixed;
+  z-index: 5;
+  top: max(.35rem, env(safe-area-inset-top));
+  right: max(.35rem, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  opacity: .06;
+  cursor: pointer;
+}
+
+#open-login:hover { opacity: .18; }
+#open-login:focus-visible { opacity: .75; }

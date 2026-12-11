@@ -3,9 +3,9 @@ layout: default
 title: 个人主页
 ---
 {% assign homepage = site.data.homepage %}
+<button id="open-login" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="登录" data-editor-locked></button>
 <header class="home-header">
   <div class="home-tools">
-    <button id="open-login" type="button" aria-haspopup="dialog" aria-controls="editor" data-editor-locked>登录</button>
     <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="风格自定义" title="风格自定义" data-editor-unlocked hidden>⚙︎</button>
     <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记" data-editor-unlocked hidden>✎</button>
   </div>
@@ -31,12 +31,10 @@ title: 个人主页
     <ul class="note-list">
       {% assign notes = site.notes | sort: 'title' %}
       {% for note in notes %}
-      {% unless note.hide_from_home == true %}
-      <li>
+      <li{% if note.hide_from_home == true %} data-hidden-note data-editor-unlocked hidden{% endif %}>
         <a data-read-note data-note-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
         {% if note.description %}<p>{{ note.description | escape }}</p>{% endif %}
       </li>
-      {% endunless %}
       {% endfor %}
     </ul>
 

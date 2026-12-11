@@ -134,7 +134,30 @@ function showLogin() {
   updateEditorAccess(false);
 }
 
+const hiddenNoteBody = byId("hidden-note-body");
+
+async function renderHiddenNote(article, content) {
+  const parser = await getMarkdownParser();
+  article.innerHTML = parser.render(content.replace(frontMatter, ""));
+}
+
+export async function readHiddenNote(slug) {
+  try {
+    const file = await api(`/notes/${encodeURIComponent(slug)}`);
+    const article = document.createElement("article");
+    await renderHiddenNote(article, file.content);
+    return article;
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    throw error;
+  }
+}
+
 function updateEditorAccess(authenticated) {
+  if (!authenticated) {
+    hiddenNoteBody?.replaceChildren();
+    document.dispatchEvent(new Event("editor-locked"));
+  }
   loginTrigger.hidden = authenticated;
   document.querySelectorAll("[data-editor-unlocked]").forEach((element) => {
     element.hidden = !authenticated;
@@ -753,6 +776,7 @@ if (!apiUrl) {
           showAppearanceInputs(savedAppearance);
         }
         if (mode === "notes" && requestedNote) await loadRequestedNote();
+        if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, savedNote);
         unlocked = true;
         workspace.hidden = false;
         logout.hidden = false;
@@ -932,6 +956,7 @@ if (!apiUrl) {
       const result = await api(`/notes/${encodeURIComponent(slug)}`, { content, sha: noteSha });
       noteSha = result.sha;
       savedNote = content;
+      if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, content);
       if (!openNote) noteSelect.add(new Option(slug + ".md", slug));
       openNote = slug;
       noteSelect.value = slug;
@@ -939,7 +964,7 @@ if (!apiUrl) {
       publishedNote.href = new URL(`notes/${encodeURIComponent(slug)}/`, new URL(panel.dataset.homeUrl, location.href));
       publishedNote.hidden = false;
       status.textContent = noteHomeVisibility(content)
-        ? "笔记已保存。部署后将从首页隐藏，文章链接仍可访问。"
+        ? "笔记已保存。部署后仅登录可见。"
         : "笔记已保存。GitHub Pages 部署完成后，公开文章和首页列表会更新。";
     });
   });

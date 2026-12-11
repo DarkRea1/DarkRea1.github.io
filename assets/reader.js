@@ -1,4 +1,4 @@
-import { openNoteEditor } from "./editor.js";
+import { openNoteEditor, readHiddenNote } from "./editor.js";
 import { bringMusicToFront } from "./appearance.js";
 
 const reader = document.querySelector("#note-reader");
@@ -67,13 +67,18 @@ async function openNote(link) {
   bringMusicToFront();
 
   try {
-    const response = await fetch(link.href, { signal: controller.signal, mode: "same-origin" });
-    if (!response.ok) throw new Error();
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    let article;
+    if (link.closest("[data-hidden-note]")) {
+      article = await readHiddenNote(link.dataset.noteSlug);
+    } else {
+      const response = await fetch(link.href, { signal: controller.signal, mode: "same-origin" });
+      if (!response.ok) throw new Error();
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      article = page.querySelector("article.markdown");
+    }
     if (pending !== controller || !reader.open) return;
-    const article = page.querySelector("article.markdown");
     if (!article) throw new Error();
-    frame.srcdoc = articleDocument(article, response.url || link.href);
+    frame.srcdoc = articleDocument(article, link.href);
     frame.hidden = false;
     status.hidden = true;
   } catch {
@@ -93,6 +98,9 @@ document.querySelector("#notes").addEventListener("click", (event) => {
 document.querySelector("#close-reader").addEventListener("click", () => reader.close());
 editButton?.addEventListener("click", () => {
   if (opener) openNoteEditor(opener.dataset.noteSlug, editButton);
+});
+document.addEventListener("editor-locked", () => {
+  if (reader.open && opener?.closest("[data-hidden-note]")) reader.close();
 });
 reader.addEventListener("close", () => {
   bringMusicToFront();
