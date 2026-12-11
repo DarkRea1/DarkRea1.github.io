@@ -4,8 +4,10 @@ layout: default
 <header>
   <nav class="note-nav" aria-label="笔记导航">
     {% if site.editor_api_url != "" %}
+    <button id="open-login" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor" data-editor-locked>登录</button>
+    <a class="note-edit-trigger" href="{{ '/' | relative_url }}" data-editor-unlocked hidden>返回主页</a>
     <button id="open-editor" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor"
-      data-note-slug="{{ page.path | split: '/' | last | remove: '.md' | escape }}">编辑笔记</button>
+      data-note-slug="{{ page.path | split: '/' | last | remove: '.md' | escape }}" data-editor-unlocked hidden>编辑笔记</button>
     {% else %}
     <a href="{{ site.github_repository_url }}/edit/{{ site.publishing_branch }}/{{ page.path | uri_escape | escape }}">在 GitHub 编辑原文</a>
     {% endif %}

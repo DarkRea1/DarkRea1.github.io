@@ -5,8 +5,9 @@ title: 个人主页
 {% assign homepage = site.data.homepage %}
 <header class="home-header">
   <div class="home-tools">
-    <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="风格自定义" title="风格自定义">⚙︎</button>
-    <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记">✎</button>
+    <button id="open-login" type="button" aria-haspopup="dialog" aria-controls="editor" data-editor-locked>登录</button>
+    <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="风格自定义" title="风格自定义" data-editor-unlocked hidden>⚙︎</button>
+    <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记" data-editor-unlocked hidden>✎</button>
   </div>
   <h1 id="profile-title">{{ homepage.title | escape }}</h1>
   <div id="profile-intro" class="profile-intro home-markdown" data-home-markdown{% if homepage.intro == "" %} hidden{% endif %}>{{ homepage.intro | escape }}</div>
@@ -70,7 +71,7 @@ title: 个人主页
       <h2 id="reader-title">技术笔记</h2>
       <div class="editor-row">
         {% if site.editor_api_url != "" %}
-        <button id="edit-read-note" type="button" aria-haspopup="dialog" aria-controls="editor">编辑笔记</button>
+        <button id="edit-read-note" type="button" aria-haspopup="dialog" aria-controls="editor" data-editor-unlocked hidden>编辑笔记</button>
         {% endif %}
         <button id="close-reader" type="button" aria-label="关闭笔记" autofocus>×</button>
       </div>
