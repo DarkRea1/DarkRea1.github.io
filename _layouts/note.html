@@ -13,13 +13,14 @@ layout: default
     {% else %}
     <a href="{{ site.github_repository_url }}/edit/{{ site.publishing_branch }}/{{ page.path | uri_escape | escape }}">在 GitHub 编辑原文</a>
     {% endif %}
+    <button type="button" class="note-edit-trigger" id="print-note"{% if page.hide_from_home == true %} data-editor-unlocked hidden{% endif %}>保存为 PDF</button>
   </nav>
 </header>
 <main>
   {% if page.hide_from_home == true %}
-  <article class="markdown" id="hidden-note-body" data-editor-unlocked hidden></article>
+  <article class="markdown" data-print-title="{{ page.title | escape }}" id="hidden-note-body" data-editor-unlocked hidden></article>
   {% else %}
-  <article class="markdown">
+  <article class="markdown" data-print-title="{{ page.title | escape }}">
     {{ content }}
   </article>
   {% endif %}
@@ -28,3 +29,6 @@ layout: default
 {% include home-editor.html %}
 <script type="module" src="{{ '/assets/editor.js' | relative_url }}"></script>
 {% endif %}
+<script>
+  document.getElementById("print-note").addEventListener("click", () => window.print());
+</script>
