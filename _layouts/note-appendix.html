@@ -4,10 +4,14 @@ layout: default
 <header>
   <nav class="note-nav" aria-label="笔记导航">
     <a href="{{ page.parent_note | relative_url }}">← 返回论文阅读笔记</a>
+    <button type="button" class="note-edit-trigger" id="print-note"{% if page.hide_from_home == true %} data-editor-unlocked hidden{% endif %}>保存为 PDF</button>
   </nav>
 </header>
 <main>
-  <article class="markdown">
+  <article class="markdown" data-print-title="{{ page.title | escape }}">
     {{ content }}
   </article>
 </main>
+<script>
+  document.getElementById("print-note").addEventListener("click", () => window.print());
+</script>
