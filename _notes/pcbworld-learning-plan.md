@@ -1,4 +1,5 @@
 ---
+hide_from_home: true
 title: "从零学 PCB 布线与 PCBWorld"
 description: "六周入门计划，涵盖 KiCad、网格搜索、强化学习与论文阅读。"
 ---
