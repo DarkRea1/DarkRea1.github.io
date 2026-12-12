@@ -300,3 +300,25 @@ export const appearanceReady = fetch(new URL("./site-appearance.json", import.me
   .catch(() => {
     if (musicStatus) musicStatus.textContent = "播放列表暂时无法加载。";
   });
+
+// Move the reflection without shifting the card or its text.
+const glassMotion = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference)");
+for (const surface of document.querySelectorAll(".home-header, .home-grid > section")) {
+  let frame;
+  const reset = () => {
+    cancelAnimationFrame(frame);
+    surface.style.removeProperty("--glint-x");
+    surface.style.removeProperty("--glint-y");
+  };
+  surface.addEventListener("pointermove", (event) => {
+    if (!glassMotion.matches || event.pointerType !== "mouse") return;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const bounds = surface.getBoundingClientRect();
+      surface.style.setProperty("--glint-x", `${event.clientX - bounds.left}px`);
+      surface.style.setProperty("--glint-y", `${event.clientY - bounds.top}px`);
+    });
+  });
+  surface.addEventListener("pointerleave", reset);
+  glassMotion.addEventListener("change", reset);
+}

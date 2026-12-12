@@ -45,7 +45,7 @@ function articleDocument(article, pageUrl) {
 <base href="about:srcdoc">
 <style>
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
-body{color:#17213b;background:#fff;font:16px/1.75 system-ui,sans-serif;margin:clamp(.85rem,3vw,1.6rem);overflow-wrap:anywhere}
+body{color:#17213b;background:transparent;font:16px/1.75 system-ui,sans-serif;margin:clamp(.85rem,3vw,1.6rem);overflow-wrap:anywhere}
 article>:first-child{margin-top:0}img,video{max-width:100%;height:auto}pre{overflow:auto;background:#eef3fb;padding:.8rem;border-radius:.45rem}
 table{border-collapse:collapse;width:100%}th,td{padding:.35rem .55rem;border:1px solid #cbd5e1}th{background:#eef3fb}a{color:#1752a1}
 blockquote{margin-inline:0;padding-inline:1rem;border-inline-start:.2rem solid #c7d6e8}

@@ -1,17 +1,19 @@
 :root {
   color-scheme: light;
-  --ink: #17213b;
-  --muted: #435472;
-  --accent: #1752a1;
-  --glass-stroke: rgba(255, 255, 255, 0.78);
-  --glass-shadow: 0 22px 60px #26375b24, 0 3px 12px #22346014;
+  --ink: #101824;
+  --muted: #253447;
+  --accent: #064581;
   --glass-opacity: 78%;
-  --glass-fill: linear-gradient(135deg, #ffffffd4, #f6f9ff7a 68%, #ffffffa6);
-  --glass-fill: linear-gradient(135deg,
-    color-mix(in srgb, #fff var(--glass-opacity), transparent),
-    color-mix(in srgb, #f6f9ff calc(var(--glass-opacity) * 0.82), transparent) 68%,
-    color-mix(in srgb, #fff var(--glass-opacity), transparent));
-  --glass-radius: 1.75rem;
+  --glass-radius: 2rem;
+  --glass-stroke: #ffffff8c;
+  --glass-shadow:
+    0 18px 42px -12px #13233e40, 0 3px 9px #14284217,
+    inset 0 1px 1px #fff, inset 1px 0 2px #ffffffb3,
+    inset -1px -1px 2px #ffffffb8, inset 0 -5px 12px -6px #fff9;
+  --glass-filter: blur(18px) saturate(155%) brightness(1.06);
+  --control-fill: linear-gradient(155deg, #ffffffb8, #ffffff50 62%, #eff7ff87);
+  --control-shadow: inset 0 1px 1px #fffe, inset 0 -1px 2px #fff8,
+    0 2px 5px #14284216, 0 7px 14px -7px #14284233;
 }
 
 html {
@@ -63,29 +65,60 @@ h1, h2, h3 {
 .note-nav,
 .music-panel,
 .editor-panel {
+  /* Keep the brightest reflections at the rim, away from the text. */
+  --tint: color-mix(in srgb, #f8fbff var(--glass-opacity), transparent);
   border: 1px solid var(--glass-stroke);
   border-radius: var(--glass-radius);
-  background: var(--glass-fill);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 #fff9;
-  -webkit-backdrop-filter: blur(26px) saturate(145%);
-  backdrop-filter: blur(26px) saturate(145%);
+  background: #f8fbffe6;
+  background:
+    radial-gradient(ellipse 55% 12px at 24% 0, #fff9, transparent),
+    radial-gradient(ellipse 48% 10px at 79% 100%, #ffffff80, transparent),
+    linear-gradient(135deg, #fffa, #ffffff36 24%, #eff6ff30 68%, #ffffff73),
+    linear-gradient(var(--tint), var(--tint));
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.home-header,
+.home-grid > section {
+  position: relative;
+  isolation: isolate;
 }
 
 .home-header {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   padding: clamp(1.25rem, 4.8vw, 3.5rem);
+  --glass-filter: blur(13px) saturate(150%) brightness(1.08);
 }
 
-.home-header::before {
+.home-header::before,
+.home-grid > section::before {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   z-index: -1;
-  background: radial-gradient(ellipse at 73% 7%, #fff8, transparent 48%),
-    linear-gradient(130deg, #fff7, transparent 55%, #c7e2fb55);
+  background:
+    radial-gradient(ellipse 16rem 10rem at var(--glint-x, -20rem) var(--glint-y, -20rem), #ffffff38, transparent),
+    radial-gradient(ellipse 85% 115% at 0 35%, #ffffff78, transparent 90%);
   pointer-events: none;
   content: "";
+}
+
+.home-header::after,
+.home-grid > section::after,
+.editor-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1.5px;
+  background:
+    radial-gradient(ellipse 12rem 8rem at var(--glint-x, -20rem) var(--glint-y, -20rem), white, transparent),
+    linear-gradient(145deg, #fffc, #fff1 27%, #fff0 45%, #fff6 78%, #fffc);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 
 .home-header > h1 {
@@ -115,10 +148,12 @@ h1, h2, h3 {
   align-items: center;
   justify-content: center;
   padding: 0.38rem 0.85rem;
-  border: 1px solid #fff;
+  border: 1px solid #ffffff91;
   border-radius: 2rem;
-  background: linear-gradient(180deg, #fffdfd, #e4effac4);
-  box-shadow: 0 3px 10px #4160931c, inset 0 1px 0 #fff;
+  background: var(--control-fill);
+  box-shadow: var(--control-shadow);
+  font-weight: 550;
+  transition: background-color 160ms, box-shadow 160ms, transform 160ms;
   color: #193c6a;
   text-decoration: none;
   cursor: pointer;
@@ -129,7 +164,14 @@ h1, h2, h3 {
 .profile-link:hover,
 .editor-panel button:hover,
 #music-controls button:hover {
-  background: #f8fbff;
+  background-color: #ffffff66;
+  box-shadow: var(--control-shadow), 0 3px 14px #1738661c;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.profile-link, .note-edit-trigger, .home-tools button, .editor-panel button, #music-controls button):active:not(:disabled, .music-toggle) {
+    transform: scale(.96);
+  }
 }
 
 .profile-link[hidden],
@@ -211,7 +253,7 @@ h1, h2, h3 {
   padding: 0.75rem 1rem;
   border: 1px solid #c9d8ea;
   border-radius: 0.8rem;
-  background: #ffffff64;
+  background: #ffffff42;
 }
 
 .homepage-preview > :first-child {
@@ -233,6 +275,11 @@ h1, h2, h3 {
 
 .note-list a {
   font-weight: 650;
+  text-decoration: none;
+}
+
+.note-list a:hover {
+  text-decoration: underline;
 }
 
 .note-list p {
@@ -251,6 +298,7 @@ h1, h2, h3 {
 
 .markdown {
   padding: clamp(1rem, 4.5vw, 3rem);
+  background-color: #ffffff66;
 }
 
 .markdown h1:first-child {
@@ -346,9 +394,10 @@ html:has(.editor-panel[open]) {
   height: min(75dvh, 62rem);
   min-height: 0;
   margin-top: 0.75rem;
-  border: 1px solid #c9d8ea;
-  border-radius: 0.75rem;
-  background: #fff;
+  border: 1px solid #ffffffa6;
+  border-radius: 1rem;
+  background: #ffffff9c;
+  box-shadow: inset 0 1px 4px #17213b0d;
 }
 
 #reader-status {
@@ -386,9 +435,11 @@ html:has(.editor-panel[open]) {
   padding: 0.35rem;
   border: 1px solid var(--glass-stroke);
   border-radius: 1rem;
-  background: #f5f9ffe8;
+  background: var(--control-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   color: var(--accent);
-  box-shadow: 0 3px 14px #26375b36;
+  box-shadow: var(--control-shadow);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -406,8 +457,8 @@ html:has(.editor-panel[open]) {
   width: min(19rem, var(--music-panel-width, calc(100vw - 2.75rem)));
   max-height: min(72dvh, var(--music-panel-height, 50dvh));
   overflow: auto;
-  padding: 0.85rem 1rem;
-  border-radius: 1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1.45rem;
 }
 
 .music-drawer[data-open-left] .music-panel {
@@ -436,9 +487,9 @@ html:has(.editor-panel[open]) {
 }
 
 .editor-panel::backdrop {
-  background: #17213a4f;
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
+  background: #131d3038;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .editor-heading {
@@ -521,9 +572,9 @@ html:has(.editor-panel[open]) {
   min-inline-size: 0;
   margin: 1rem 0;
   padding: 0.65rem 0.8rem 0.85rem;
-  border: 1px solid #fff;
-  border-radius: 1rem;
-  background: #ffffff64;
+  border: 1px solid #ffffff8c;
+  border-radius: 1.3rem;
+  background: #ffffff42;
 }
 
 .editor-panel legend {
@@ -544,9 +595,10 @@ html:has(.editor-panel[open]) {
   box-sizing: border-box;
   max-width: 100%;
   padding: 0.4rem 0.55rem;
-  border: 1px solid #a9bdd8;
-  border-radius: 0.65rem;
-  background: #ffffffcb;
+  border: 1px solid #ffffffb3;
+  border-radius: 0.8rem;
+  background: #ffffff91;
+  box-shadow: inset 0 1px 3px #1428421a;
 }
 
 .editor-panel input[type="text"],
@@ -579,8 +631,10 @@ html:has(.editor-panel[open]) {
 
 .editor-panel button[type="submit"],
 #music-shuffle[aria-pressed="true"] {
-  background: linear-gradient(180deg, #d9e9ff, #bedafe);
-  border-color: #acc9f0;
+  color: white;
+  background: linear-gradient(160deg, #1674df, #0557bd);
+  border-color: #ffffff75;
+  box-shadow: inset 0 1px 2px #ffffff75, 0 3px 9px #1450a333;
 }
 
 .editor-panel button:disabled {
@@ -594,7 +648,7 @@ html:has(.editor-panel[open]) {
   padding: 0.45rem 0.65rem 0.65rem;
   border: 1px solid #c9d8ea;
   border-radius: 0.8rem;
-  background: #f7faff9c;
+  background: #ffffff59;
 }
 
 .track-fields button {
@@ -650,9 +704,10 @@ html:has(.editor-panel[open]) {
 
 #note-preview {
   display: block;
-  border: 1px solid #c9d8ea;
-  border-radius: 0.75rem;
-  background: #fff;
+  border: 1px solid #ffffffa6;
+  border-radius: 1rem;
+  background: #ffffff9c;
+  box-shadow: inset 0 1px 4px #17213b0d;
 }
 
 #note-preview-error {
@@ -732,12 +787,19 @@ html:has(.editor-panel[open]) {
     grid-template-areas: "projects" "notes";
   }
 
+  :root { --glass-radius: 1.55rem; }
+
   .home-header > h1 {
     margin-top: 0.6rem;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-opacity: 95% !important; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .music-drawer .music-toggle,
   .home-header,
   .home-grid > section,
   .markdown,
