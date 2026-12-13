@@ -15,10 +15,12 @@ title: 个人主页
 </header>
 
 <main class="home-grid">
-  <section id="projects"{% if homepage.projects.size == 0 %} hidden{% endif %}>
+  {% assign hidden_projects = homepage.projects | where: "hidden", true %}
+  <section id="projects"{% if hidden_projects.size > 0 %} data-has-hidden-projects{% endif %}{% if homepage.projects.size == hidden_projects.size %} hidden{% endif %}>
     <h2>项目</h2>
 
     {% for project in homepage.projects %}
+    {% if project.hidden == true %}{% continue %}{% endif %}
     <article>
       <h3>{% if project.url != "" %}<a href="{{ project.url | escape }}">{{ project.title | escape }}</a>{% else %}{{ project.title | escape }}{% endif %}</h3>
       <div class="home-markdown project-description" data-home-markdown>{{ project.description | escape }}</div>

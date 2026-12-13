@@ -71,6 +71,7 @@ const syncedScrollPositions = new WeakMap();
 let mode = "notes";
 let supportsMediaLibrary = false;
 let supportsHomepageEditor = false;
+let supportsProjectVisibility = false;
 let homepageSha = null;
 let savedHomepage;
 let mediaLoaded = false;
@@ -158,6 +159,7 @@ function updateEditorAccess(authenticated) {
     hiddenNoteBody?.replaceChildren();
     document.dispatchEvent(new Event("editor-locked"));
   }
+  if (savedHomepage) renderProjects(savedHomepage.projects, authenticated);
   loginTrigger.hidden = authenticated;
   document.querySelectorAll("[data-editor-unlocked]").forEach((element) => {
     element.hidden = !authenticated;
@@ -564,6 +566,9 @@ function addProject(project = { title: "", description: "", url: "" }) {
   row.querySelector("[data-project-title]").value = project.title;
   row.querySelector("[data-project-description]").value = project.description;
   row.querySelector("[data-project-url]").value = project.url;
+  const visibility = row.querySelector("[data-project-hidden]");
+  visibility.checked = project.hidden === true;
+  visibility.disabled = !supportsProjectVisibility;
   row.querySelector("[data-remove-project]").addEventListener("click", () => row.remove());
   projectFields.append(row);
 }
@@ -577,6 +582,7 @@ function readHomepageInputs() {
       title: row.querySelector("[data-project-title]").value.trim(),
       description: row.querySelector("[data-project-description]").value.trim(),
       url: row.querySelector("[data-project-url]").value.trim(),
+      hidden: row.querySelector("[data-project-hidden]").checked,
     })),
   };
 }
@@ -586,17 +592,23 @@ function homepageDirty() {
 }
 
 async function loadHomepage() {
+  if (homepageSha) return;
   homeMessage.hidden = supportsHomepageEditor;
   homeMessage.textContent = supportsHomepageEditor ? "" : "主页内容编辑需要新版 Cloudflare Worker。";
-  if (!supportsHomepageEditor || homepageSha) return;
-  const { settings, sha } = await api("/homepage");
-  savedHomepage = settings;
+  if (!supportsHomepageEditor) return;
+  const { settings, sha, supportsProjectVisibility: supported } = await api("/homepage");
+  supportsProjectVisibility = supported === true;
+  if (!supportsProjectVisibility) {
+    homeMessage.hidden = false;
+    homeMessage.textContent = "项目隐藏功能需要更新 Cloudflare Worker。";
+  }
   homepageSha = sha;
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
   homeGithub.value = settings.githubUrl;
   projectFields.replaceChildren();
   settings.projects.forEach(addProject);
+  savedHomepage = readHomepageInputs();
   homeFields.hidden = false;
 }
 
@@ -612,6 +624,11 @@ function projectArticle(project) {
     heading.append(link);
   } else {
     heading.textContent = project.title;
+  }
+  if (project.hidden) {
+    const label = document.createElement("small");
+    label.textContent = " · 仅登录可见";
+    heading.append(label);
   }
   description.className = "home-markdown project-description";
   description.dataset.homeMarkdown = "";
@@ -630,11 +647,18 @@ function renderHomepage(settings) {
   github.hidden = !settings.githubUrl;
   document.title = `个人主页 · ${settings.title}`;
 
+  renderHomeMarkdown(intro.parentElement).catch(() => {});
+  renderProjects(settings.projects, true);
+}
+
+function renderProjects(projects, authenticated) {
+  const visible = projects.filter((project) => authenticated || !project.hidden);
   const section = byId("projects");
   section.querySelectorAll("article").forEach((article) => article.remove());
-  section.append(...settings.projects.map(projectArticle));
-  section.hidden = !settings.projects.length;
-  renderPublishedHomepageMarkdown();
+  section.append(...visible.map(projectArticle));
+  section.hidden = visible.length === 0;
+  section.toggleAttribute("data-has-hidden-projects", projects.some((project) => project.hidden));
+  renderHomeMarkdown(section).catch(() => {});
 }
 
 function renderPublishedHomepageMarkdown() {
@@ -776,6 +800,7 @@ if (!apiUrl) {
           showAppearanceInputs(savedAppearance);
         }
         if (mode === "notes" && requestedNote) await loadRequestedNote();
+        if (byId("projects")?.hasAttribute("data-has-hidden-projects")) await loadHomepage();
         if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, savedNote);
         unlocked = true;
         workspace.hidden = false;
@@ -849,6 +874,9 @@ if (!apiUrl) {
     }
     run(async () => {
       const settings = readHomepageInputs();
+      if (!supportsProjectVisibility && settings.projects.some((project) => project.hidden)) {
+        throw new Error("请先更新 Cloudflare Worker，以保留项目的隐藏设置。");
+      }
       const result = await api("/homepage", { settings, sha: homepageSha });
       homepageSha = result.sha;
       savedHomepage = settings;
