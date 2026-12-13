@@ -306,6 +306,7 @@ function validateHomepage(settings, origin) {
       title: homepageText(project?.title, 120, "项目名称", true),
       description: homepageText(project?.description, 360, "项目简介"),
       url: homepageLink(project?.url, origin, "项目链接", true),
+      hidden: project.hidden === true,
     })),
   };
 }
@@ -358,7 +359,7 @@ async function handle(request, env) {
   if (pathname === "/homepage") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, homepagePath);
-      return { settings: JSON.parse(content), sha };
+      return { settings: JSON.parse(content), sha, supportsProjectVisibility: true };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);
