@@ -7,40 +7,50 @@ title: 个人主页
 <header class="home-header">
   <div class="home-tools">
     <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="风格自定义" title="风格自定义" data-editor-unlocked hidden>⚙︎</button>
-    <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记" title="编辑笔记" data-editor-unlocked hidden>✎</button>
+    <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记和主页" title="编辑笔记和主页" data-editor-unlocked hidden>✎</button>
   </div>
   <h1 id="profile-title">{{ homepage.title | escape }}</h1>
   <div id="profile-intro" class="profile-intro home-markdown" data-home-markdown{% if homepage.intro == "" %} hidden{% endif %}>{{ homepage.intro | escape }}</div>
   <a id="profile-github" class="profile-link" href="{{ homepage.githubUrl | escape }}"{% if homepage.githubUrl == "" %} hidden{% endif %}>GitHub</a>
 </header>
 
+{% assign notes = site.notes | sort: 'title' %}
+<template id="note-catalog">
+  {% for note in notes %}
+  <a data-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" data-description="{{ note.description | escape }}" data-hidden="{{ note.hide_from_home }}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
+  {% endfor %}
+</template>
 <main class="home-grid">
-  {% assign hidden_projects = homepage.projects | where: "hidden", true %}
-  <section id="projects"{% if hidden_projects.size > 0 %} data-has-hidden-projects{% endif %}{% if homepage.projects.size == hidden_projects.size %} hidden{% endif %}>
-    <h2>项目</h2>
-
-    {% for project in homepage.projects %}
-    {% if project.hidden == true %}{% continue %}{% endif %}
-    <article>
-      <h3>{% if project.url != "" %}<a href="{{ project.url | escape }}">{{ project.title | escape }}</a>{% else %}{{ project.title | escape }}{% endif %}</h3>
-      <div class="home-markdown project-description" data-home-markdown>{{ project.description | escape }}</div>
-    </article>
-    {% endfor %}
-  </section>
-
-  <section id="notes">
-    <h2>技术笔记</h2>
-    <ul class="note-list">
-      {% assign notes = site.notes | sort: 'title' %}
-      {% for note in notes %}
-      <li{% if note.hide_from_home == true %} data-hidden-note data-editor-unlocked hidden{% endif %}>
-        <a data-read-note data-note-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
-        {% if note.description %}<p>{{ note.description | escape }}</p>{% endif %}
-      </li>
+  {% for block in homepage.modules %}
+    {% capture entries %}
+      {% assign linked = "|" %}
+      {% for item in block.items %}
+        {% assign doc = nil %}
+        {% if item.note and item.note != "" %}
+          {% assign linked = linked | append: item.note | append: "|" %}
+          {% assign path = "_notes/" | append: item.note | append: ".md" %}
+          {% assign doc = notes | where: "path", path | first %}
+          {% unless doc %}{% continue %}{% endunless %}
+        {% endif %}
+        {% if item.hidden or doc.hide_from_home %}{% continue %}{% endif %}
+        {% include module-item.html entry=item document=doc %}
       {% endfor %}
-    </ul>
-
-  </section>
+      {% if block.autoNotes %}
+        {% for note in notes %}
+          {% assign key = note.path | split: '/' | last | remove: '.md' | prepend: "|" | append: "|" %}
+          {% if linked contains key or note.hide_from_home %}{% continue %}{% endif %}
+          {% include module-item.html document=note %}
+        {% endfor %}
+      {% endif %}
+    {% endcapture %}
+    {% assign visible = entries | strip %}
+    {% if visible != "" %}
+    <section>
+      <h2>{{ block.title | escape }}</h2>
+      {{ entries }}
+    </section>
+    {% endif %}
+  {% endfor %}
 </main>
 <aside id="music" class="music-drawer" aria-label="音乐播放器">
   <button id="music-toggle" class="music-toggle" type="button" aria-expanded="false" aria-controls="music-panel" aria-label="音乐播放器" title="音乐播放器（可拖动）">♫</button>

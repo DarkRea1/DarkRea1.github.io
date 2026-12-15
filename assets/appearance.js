@@ -303,22 +303,25 @@ export const appearanceReady = fetch(new URL("./site-appearance.json", import.me
 
 // Move the reflection without shifting the card or its text.
 const glassMotion = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference)");
-for (const surface of document.querySelectorAll(".home-header, .home-grid > section")) {
-  let frame;
-  const reset = () => {
-    cancelAnimationFrame(frame);
-    surface.style.removeProperty("--glint-x");
-    surface.style.removeProperty("--glint-y");
-  };
-  surface.addEventListener("pointermove", (event) => {
-    if (!glassMotion.matches || event.pointerType !== "mouse") return;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      const bounds = surface.getBoundingClientRect();
-      surface.style.setProperty("--glint-x", `${event.clientX - bounds.left}px`);
-      surface.style.setProperty("--glint-y", `${event.clientY - bounds.top}px`);
-    });
-  });
-  surface.addEventListener("pointerleave", reset);
-  glassMotion.addEventListener("change", reset);
+let activeSurface, glintFrame;
+function resetGlint() {
+  cancelAnimationFrame(glintFrame);
+  activeSurface?.style.removeProperty("--glint-x");
+  activeSurface?.style.removeProperty("--glint-y");
+  activeSurface = null;
 }
+document.addEventListener("pointermove", (event) => {
+  if (!glassMotion.matches || event.pointerType !== "mouse") return;
+  const surface = event.target.closest(".home-header, .home-grid > section");
+  if (surface !== activeSurface) resetGlint();
+  if (!surface) return;
+  activeSurface = surface;
+  cancelAnimationFrame(glintFrame);
+  glintFrame = requestAnimationFrame(() => {
+    const bounds = surface.getBoundingClientRect();
+    surface.style.setProperty("--glint-x", (event.clientX - bounds.left) + "px");
+    surface.style.setProperty("--glint-y", (event.clientY - bounds.top) + "px");
+  });
+});
+document.addEventListener("pointerleave", resetGlint);
+glassMotion.addEventListener("change", resetGlint);

@@ -19,9 +19,9 @@
   </form>
   <div id="editor-workspace" hidden>
     <div class="editor-row editor-workspace-bar">
-      <div id="content-views" class="editor-row" role="group" aria-label="风格自定义">
-        <button id="edit-style-view" type="button" aria-pressed="true" aria-controls="appearance-editor">背景与音乐</button>
-        <button id="edit-home-view" type="button" aria-pressed="false" aria-controls="homepage-editor">主页内容</button>
+      <div id="content-views" class="editor-row" role="group" aria-label="内容编辑">
+        <button id="edit-notes-view" type="button" aria-pressed="true" aria-controls="note-editor">编辑笔记</button>
+        <button id="edit-home-view" type="button" aria-pressed="false" aria-controls="homepage-editor">编辑主页</button>
       </div>
     </div>
     <form id="note-editor" hidden>
@@ -70,11 +70,12 @@
         <textarea id="home-intro" rows="3" maxlength="240"></textarea>
         <label for="home-github">GitHub 链接</label>
         <input id="home-github" type="url" maxlength="2048" placeholder="https://github.com/…">
-        <h3>项目</h3>
-        <div id="project-fields"></div>
+        <h3>主页模块</h3>
+        <p class="editor-help">选择 Markdown 文档可自动链接，标题和简介留空时沿用文档内容。隐藏笔记始终仅登录可见。</p>
+        <div id="module-fields"></div>
         <div class="editor-row">
-          <button id="add-project" type="button">添加项目</button>
-          <button id="preview-home" type="button" aria-controls="home-preview">预览 Markdown</button>
+          <button id="add-module" type="button">添加模块</button>
+          <button id="preview-home" type="button" aria-controls="home-preview">预览主页</button>
           <button type="submit">保存主页</button>
         </div>
         <div id="home-preview" class="homepage-preview" hidden></div>
@@ -153,13 +154,33 @@
   </div>
 </dialog>
 
-<template id="project-template">
+<template id="module-template">
+  <fieldset class="home-module">
+    <legend>模块</legend>
+    <label>模块名称<input data-name maxlength="80" required></label>
+    <label class="markdown-smart-toggle"><input type="checkbox" data-auto> 自动收录全部笔记（含新发布的文档）</label>
+    <div class="editor-row">
+      <button type="button" data-up>上移</button>
+      <button type="button" data-down>下移</button>
+      <button type="button" data-remove>移除模块</button>
+    </div>
+    <div data-items></div>
+    <button type="button" data-add>添加条目</button>
+  </fieldset>
+</template>
+
+<template id="item-template">
   <div class="track-fields">
-    <label>项目名称<input data-project-title maxlength="120" required></label>
-    <label>项目简介（Markdown）<textarea data-project-description rows="2" maxlength="360"></textarea></label>
-    <label>项目链接<input data-project-url type="text" maxlength="2048" placeholder="https://… 或以 / 开头的站内地址"></label>
-    <label class="markdown-smart-toggle"><input type="checkbox" data-project-hidden> 仅登录可见</label>
-    <button data-remove-project type="button">移除项目</button>
+    <label>链接来源<select data-note></select></label>
+    <label>标题<input data-title maxlength="120"></label>
+    <label>简介（Markdown）<textarea data-description rows="2" maxlength="360"></textarea></label>
+    <label data-address>链接<input data-url maxlength="2048" placeholder="可选，https://… 或 / 开头的站内地址"></label>
+    <label class="markdown-smart-toggle"><input type="checkbox" data-hidden> 仅登录可见</label>
+    <div class="editor-row">
+      <button type="button" data-up>上移</button>
+      <button type="button" data-down>下移</button>
+      <button type="button" data-remove>移除条目</button>
+    </div>
   </div>
 </template>
 

@@ -295,19 +295,35 @@ function homepageLink(value, origin, label, allowRelative = false) {
 }
 
 function validateHomepage(settings, origin) {
-  if (!settings || !Array.isArray(settings.projects) || settings.projects.length > 16) {
-    throw new RequestError(400, "主页项目最多可添加 16 个。");
+  if (!Array.isArray(settings?.modules) || settings.modules.length > 24) {
+    throw new RequestError(400, "请刷新页面，主页最多可添加 24 个模块。");
   }
   return {
     title: homepageText(settings.title, 80, "主页名称", true),
     intro: homepageText(settings.intro, 240, "个人简介"),
     githubUrl: homepageLink(settings.githubUrl, origin, "GitHub 链接"),
-    projects: settings.projects.map((project) => ({
-      title: homepageText(project?.title, 120, "项目名称", true),
-      description: homepageText(project?.description, 360, "项目简介"),
-      url: homepageLink(project?.url, origin, "项目链接", true),
-      hidden: project.hidden === true,
-    })),
+    modules: settings.modules.map((block) => {
+      if (!Array.isArray(block?.items) || block.items.length > 100) {
+        throw new RequestError(400, "每个模块最多可手动添加 100 个条目。");
+      }
+      return {
+        title: homepageText(block.title, 80, "模块名称", true),
+        autoNotes: block.autoNotes === true,
+        items: block.items.map((item) => {
+          const note = item?.note ?? "";
+          if (typeof note !== "string" || (note && !noteName.test(note))) {
+            throw new RequestError(400, "Markdown 文件名无效。");
+          }
+          return {
+            title: homepageText(item?.title, 120, "条目标题", !note),
+            description: homepageText(item?.description, 360, "条目简介"),
+            url: note ? "" : homepageLink(item?.url, origin, "条目链接", true),
+            note,
+            hidden: item?.hidden === true,
+          };
+        }),
+      };
+    }),
   };
 }
 
@@ -359,7 +375,7 @@ async function handle(request, env) {
   if (pathname === "/homepage") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, homepagePath);
-      return { settings: JSON.parse(content), sha, supportsProjectVisibility: true };
+      return { settings: JSON.parse(content), sha, supportsModules: true };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);

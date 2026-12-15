@@ -88,7 +88,7 @@ async function openNote(link) {
   }
 }
 
-document.querySelector("#notes").addEventListener("click", (event) => {
+document.querySelector(".home-grid").addEventListener("click", (event) => {
   const link = event.target.closest("[data-read-note]");
   if (!link || event.defaultPrevented || event.button !== 0 ||
       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

@@ -1,0 +1,5 @@
+{% assign address = include.document.url | default: include.entry.url %}
+<article>
+  <h3>{% if address and address != "" %}<a href="{{ address | escape }}"{% if include.document %} data-read-note data-note-slug="{{ include.document.path | split: '/' | last | remove: '.md' | escape }}"{% endif %}>{% endif %}{{ include.entry.title | default: include.document.title | escape }}{% if address and address != "" %}</a>{% endif %}</h3>
+  <div class="home-markdown project-description" data-home-markdown>{{ include.entry.description | default: include.document.description | escape }}</div>
+</article>

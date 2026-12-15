@@ -25,7 +25,7 @@ const previewButton = byId("preview-note");
 const smartNotes = byId("note-smart");
 const publishedNote = byId("published-note");
 const contentViews = byId("content-views");
-const styleView = byId("edit-style-view");
+const notesView = byId("edit-notes-view");
 const homeView = byId("edit-home-view");
 const homeEditor = byId("homepage-editor");
 const homeFields = byId("homepage-fields");
@@ -34,7 +34,7 @@ const homeTitle = byId("home-title");
 const homeIntro = byId("home-intro");
 const homeGithub = byId("home-github");
 const homePreview = byId("home-preview");
-const projectFields = byId("project-fields");
+const moduleFields = byId("module-fields");
 const appearanceEditor = byId("appearance-editor");
 const trackFields = byId("track-fields");
 const audition = byId("track-audition");
@@ -71,7 +71,6 @@ const syncedScrollPositions = new WeakMap();
 let mode = "notes";
 let supportsMediaLibrary = false;
 let supportsHomepageEditor = false;
-let supportsProjectVisibility = false;
 let homepageSha = null;
 let savedHomepage;
 let mediaLoaded = false;
@@ -159,7 +158,7 @@ function updateEditorAccess(authenticated) {
     hiddenNoteBody?.replaceChildren();
     document.dispatchEvent(new Event("editor-locked"));
   }
-  if (savedHomepage) renderProjects(savedHomepage.projects, authenticated);
+  if (savedHomepage) renderModules(savedHomepage.modules, authenticated);
   loginTrigger.hidden = authenticated;
   document.querySelectorAll("[data-editor-unlocked]").forEach((element) => {
     element.hidden = !authenticated;
@@ -557,20 +556,62 @@ function validatedAppearance() {
   return settings;
 }
 
-function addProject(project = { title: "", description: "", url: "" }) {
-  if (projectFields.children.length >= 16) {
-    status.textContent = "主页最多可添加 16 个项目。";
-    return;
+const catalog = new Map();
+for (const a of byId("note-catalog")?.content.querySelectorAll("a") || []) {
+  catalog.set(a.dataset.slug, {
+    title: a.textContent, description: a.dataset.description, url: a.getAttribute("href"),
+    hidden: a.dataset.hidden === "true",
+  });
+}
+
+function createRow(parent, type) {
+  const row = byId(type + "-template").content.firstElementChild.cloneNode(true);
+  row.querySelector("[data-up]").onclick = () => row.previousElementSibling?.before(row);
+  row.querySelector("[data-down]").onclick = () => row.nextElementSibling?.after(row);
+  row.querySelector("[data-remove]").onclick = () => {
+    if (type === "item" || confirm("移除此模块及其条目？文档文件会保留。")) row.remove();
+  };
+  parent.append(row);
+  return row;
+}
+
+function addItem(parent, item = {}) {
+  if (parent.children.length >= 100) return alert("每个模块最多手动添加 100 个条目。");
+  const row = createRow(parent, "item");
+  const select = row.querySelector("[data-note]");
+  const title = row.querySelector("[data-title]");
+  const description = row.querySelector("[data-description]");
+  select.add(new Option("普通条目 / 自定义链接", ""));
+  for (const option of noteSelect.options) {
+    if (option.value) select.add(new Option(option.text, option.value));
   }
-  const row = byId("project-template").content.firstElementChild.cloneNode(true);
-  row.querySelector("[data-project-title]").value = project.title;
-  row.querySelector("[data-project-description]").value = project.description;
-  row.querySelector("[data-project-url]").value = project.url;
-  const visibility = row.querySelector("[data-project-hidden]");
-  visibility.checked = project.hidden === true;
-  visibility.disabled = !supportsProjectVisibility;
-  row.querySelector("[data-remove-project]").addEventListener("click", () => row.remove());
-  projectFields.append(row);
+  select.value = item.note || "";
+  if (item.note && !select.value) select.add(new Option(item.note + ".md（缺失）", item.note, true, true));
+  title.value = item.title || "";
+  description.value = item.description || "";
+  row.querySelector("[data-url]").value = item.url || "";
+  row.querySelector("[data-hidden]").checked = !!item.hidden;
+  select.onchange = () => {
+    const doc = catalog.get(select.value);
+    title.required = !select.value;
+    title.placeholder = doc?.title || select.value;
+    description.placeholder = doc?.description || "";
+    row.querySelector("[data-address]").hidden = !!select.value;
+  };
+  select.onchange();
+  if (!item.title && !item.note) select.focus();
+}
+
+function addModule(block = { items: [] }) {
+  if (moduleFields.children.length >= 24) return alert("最多添加 24 个模块。");
+  const row = createRow(moduleFields, "module");
+  const name = row.querySelector("[data-name]");
+  name.value = block.title || "";
+  row.querySelector("[data-auto]").checked = !!block.autoNotes;
+  const items = row.querySelector("[data-items]");
+  row.querySelector("[data-add]").onclick = () => addItem(items);
+  block.items.forEach(item => addItem(items, item));
+  if (!block.title) name.focus();
 }
 
 function readHomepageInputs() {
@@ -578,11 +619,19 @@ function readHomepageInputs() {
     title: homeTitle.value.trim(),
     intro: homeIntro.value.trim(),
     githubUrl: homeGithub.value.trim(),
-    projects: Array.from(projectFields.children, (row) => ({
-      title: row.querySelector("[data-project-title]").value.trim(),
-      description: row.querySelector("[data-project-description]").value.trim(),
-      url: row.querySelector("[data-project-url]").value.trim(),
-      hidden: row.querySelector("[data-project-hidden]").checked,
+    modules: Array.from(moduleFields.children, block => ({
+      title: block.querySelector("[data-name]").value.trim(),
+      autoNotes: block.querySelector("[data-auto]").checked,
+      items: Array.from(block.querySelector("[data-items]").children, row => {
+        const note = row.querySelector("[data-note]").value;
+        return {
+          title: row.querySelector("[data-title]").value.trim(),
+          description: row.querySelector("[data-description]").value.trim(),
+          url: note ? "" : row.querySelector("[data-url]").value.trim(),
+          note,
+          hidden: row.querySelector("[data-hidden]").checked,
+        };
+      }),
     })),
   };
 }
@@ -596,43 +645,48 @@ async function loadHomepage() {
   homeMessage.hidden = supportsHomepageEditor;
   homeMessage.textContent = supportsHomepageEditor ? "" : "主页内容编辑需要新版 Cloudflare Worker。";
   if (!supportsHomepageEditor) return;
-  const { settings, sha, supportsProjectVisibility: supported } = await api("/homepage");
-  supportsProjectVisibility = supported === true;
-  if (!supportsProjectVisibility) {
-    homeMessage.hidden = false;
-    homeMessage.textContent = "项目隐藏功能需要更新 Cloudflare Worker。";
-  }
+  const { settings, sha, supportsModules } = await api("/homepage");
+  if (!supportsModules) throw new Error("请先更新 Cloudflare Worker。");
   homepageSha = sha;
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
   homeGithub.value = settings.githubUrl;
-  projectFields.replaceChildren();
-  settings.projects.forEach(addProject);
+  moduleFields.replaceChildren();
+  const modules = settings.modules || [
+    { title: "项目", items: settings.projects },
+    { title: "技术笔记", autoNotes: true, items: [] },
+  ];
+  modules.forEach(addModule);
   savedHomepage = readHomepageInputs();
   homeFields.hidden = false;
 }
 
-function projectArticle(project) {
+function itemArticle(item) {
   const article = document.createElement("article");
   const heading = document.createElement("h3");
   const description = document.createElement("div");
-  const url = mediaUrl(project.url);
+  const url = mediaUrl(item.url);
   if (url) {
     const link = document.createElement("a");
-    link.href = project.url;
-    link.textContent = project.title;
+    link.href = url;
+    if (item.note) {
+      link.dataset.readNote = "";
+      link.dataset.noteSlug = item.note;
+      if (catalog.get(item.note)?.hidden) article.dataset.hiddenNote = "";
+    }
+    link.textContent = item.title;
     heading.append(link);
   } else {
-    heading.textContent = project.title;
+    heading.textContent = item.title;
   }
-  if (project.hidden) {
+  if (item.hidden) {
     const label = document.createElement("small");
     label.textContent = " · 仅登录可见";
     heading.append(label);
   }
   description.className = "home-markdown project-description";
   description.dataset.homeMarkdown = "";
-  description.textContent = project.description;
+  description.textContent = item.description;
   article.append(heading, description);
   return article;
 }
@@ -648,21 +702,45 @@ function renderHomepage(settings) {
   document.title = `个人主页 · ${settings.title}`;
 
   renderHomeMarkdown(intro.parentElement).catch(() => {});
-  renderProjects(settings.projects, true);
+  renderModules(settings.modules, true);
 }
 
-function renderProjects(projects, authenticated) {
-  const visible = projects.filter((project) => authenticated || !project.hidden);
-  const section = byId("projects");
-  section.querySelectorAll("article").forEach((article) => article.remove());
-  section.append(...visible.map(projectArticle));
-  section.hidden = visible.length === 0;
-  section.toggleAttribute("data-has-hidden-projects", projects.some((project) => project.hidden));
-  renderHomeMarkdown(section).catch(() => {});
+function moduleSections(modules, authenticated) {
+  const sections = [];
+  for (const block of modules) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h2");
+    heading.textContent = block.title;
+    section.append(heading);
+    const items = [...block.items];
+    if (block.autoNotes) {
+      const linked = new Set(items.map(item => item.note));
+      for (const note of catalog.keys()) if (!linked.has(note)) items.push({ note });
+    }
+    for (const item of items) {
+      const doc = catalog.get(item.note);
+      if (item.note && !doc) continue;
+      const hidden = item.hidden || doc?.hidden;
+      if (hidden && !authenticated) continue;
+      section.append(itemArticle({
+        note: item.note, hidden, url: doc?.url || item.url,
+        title: item.title || doc?.title || "",
+        description: item.description || doc?.description || "",
+      }));
+    }
+    if (section.childElementCount > 1) sections.push(section);
+  }
+  return sections;
+}
+
+function renderModules(modules, authenticated) {
+  const grid = document.querySelector(".home-grid");
+  grid.replaceChildren(...moduleSections(modules, authenticated));
+  renderHomeMarkdown(grid).catch(() => {});
 }
 
 function renderPublishedHomepageMarkdown() {
-  for (const section of [byId("profile-intro").parentElement, byId("projects")]) {
+  for (const section of [byId("profile-intro").parentElement, document.querySelector(".home-grid")]) {
     // The plain text stays readable if the renderer is unavailable.
     renderHomeMarkdown(section).catch(() => {});
   }
@@ -674,8 +752,8 @@ function openEditor(view = "notes") {
   const style = mode === "style";
   const home = mode === "homepage";
   byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : mode === "login" ? "登录" : "编辑笔记";
-  contentViews.hidden = !style && !home;
-  styleView.setAttribute("aria-pressed", String(style));
+  contentViews.hidden = !styleTrigger || (!home && mode !== "notes");
+  notesView.setAttribute("aria-pressed", String(mode === "notes"));
   homeView.setAttribute("aria-pressed", String(home));
   appearanceEditor.hidden = !style;
   noteEditor.hidden = mode !== "notes";
@@ -731,14 +809,14 @@ editorTrigger.addEventListener("click", () => {
 });
 byId("note-file-controls").hidden = Boolean(standaloneNote);
 styleTrigger?.addEventListener("click", () => openEditor("style"));
-styleView.addEventListener("click", () => openEditor("style"));
+notesView.addEventListener("click", () => openEditor("notes"));
 homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
   bringMusicToFront();
   clearAudition();
   const trigger = editorTrigger.hidden ? loginTrigger : mode === "notes" ? noteOpener || editorTrigger :
-    mode === "login" ? editorTrigger : styleTrigger;
+    mode === "style" ? styleTrigger : editorTrigger;
   noteOpener = undefined;
   trigger?.focus({ preventScroll: true });
 });
@@ -800,7 +878,7 @@ if (!apiUrl) {
           showAppearanceInputs(savedAppearance);
         }
         if (mode === "notes" && requestedNote) await loadRequestedNote();
-        if (byId("projects")?.hasAttribute("data-has-hidden-projects")) await loadHomepage();
+        if (styleTrigger && supportsHomepageEditor) await loadHomepage();
         if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, savedNote);
         unlocked = true;
         workspace.hidden = false;
@@ -839,7 +917,7 @@ if (!apiUrl) {
     homepageSha = null;
     savedHomepage = undefined;
     homeFields.hidden = true;
-    projectFields.replaceChildren();
+    moduleFields.replaceChildren();
     homePreview.hidden = true;
     homePreview.replaceChildren();
     status.textContent = "已退出编辑。";
@@ -852,7 +930,7 @@ if (!apiUrl) {
     event.returnValue = "";
   });
 
-  byId("add-project").addEventListener("click", () => addProject());
+  byId("add-module").addEventListener("click", () => addModule());
   byId("preview-home").addEventListener("click", () => run(async () => {
     const settings = readHomepageInputs();
     const heading = document.createElement("h3");
@@ -861,7 +939,7 @@ if (!apiUrl) {
     intro.className = "home-markdown";
     intro.dataset.homeMarkdown = "";
     intro.textContent = settings.intro;
-    homePreview.replaceChildren(heading, intro, ...settings.projects.map(projectArticle));
+    homePreview.replaceChildren(heading, intro, ...moduleSections(settings.modules, true));
     await renderHomeMarkdown(homePreview);
     homePreview.hidden = false;
     status.textContent = "已预览主页 Markdown。";
@@ -874,9 +952,6 @@ if (!apiUrl) {
     }
     run(async () => {
       const settings = readHomepageInputs();
-      if (!supportsProjectVisibility && settings.projects.some((project) => project.hidden)) {
-        throw new Error("请先更新 Cloudflare Worker，以保留项目的隐藏设置。");
-      }
       const result = await api("/homepage", { settings, sha: homepageSha });
       homepageSha = result.sha;
       savedHomepage = settings;
@@ -985,7 +1060,21 @@ if (!apiUrl) {
       noteSha = result.sha;
       savedNote = content;
       if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, content);
-      if (!openNote) noteSelect.add(new Option(slug + ".md", slug));
+      if (!openNote) {
+        noteSelect.add(new Option(slug + ".md", slug));
+        for (const select of moduleFields.querySelectorAll("[data-note]")) {
+          select.add(new Option(slug + ".md", slug));
+        }
+      }
+      if (styleTrigger) {
+        const header = content.match(frontMatter)?.[0] || "";
+        const field = key => header.match(new RegExp("^" + key + ":[ \\t]*(.*)$", "m"))?.[1].trim().replace(/^["']|["']$/g, "");
+        catalog.set(slug, {
+          title: field("title") || slug, description: field("description") || "",
+          hidden: noteHomeVisibility(content) !== false, url: "/notes/" + slug + "/",
+        });
+        if (savedHomepage) renderModules(savedHomepage.modules, true);
+      }
       openNote = slug;
       noteSelect.value = slug;
       noteSlug.readOnly = true;
