@@ -681,7 +681,7 @@ function itemArticle(item) {
   } else {
     heading.textContent = item.title;
   }
-  if (item.hidden) {
+  if (item.showVisibility) {
     const label = document.createElement("small");
     label.textContent = item.guest ? " · 答题可见" : " · 仅管理员可见";
     heading.append(label);
@@ -734,7 +734,7 @@ function moduleSections(modules, authenticated, guest = false) {
       const hidden = item.hidden || entryLevel !== "public" || noteLevel !== "public";
       if (hidden && !authenticated && !(guest && shared)) continue;
       section.append(itemArticle({
-        note: item.note, hidden, guest: shared, restricted: hidden, url: doc?.url || item.url,
+        note: item.note, showVisibility: authenticated && hidden, guest: shared, restricted: hidden, url: doc?.url || item.url,
         title: item.title || doc?.title || "",
         description: item.description || doc?.description || "",
       }));
@@ -962,7 +962,6 @@ if (!apiUrl) {
     const bytes = new TextEncoder().encode(passwordInput.value);
     credential = btoa(String.fromCharCode(...bytes));
     passwordInput.value = "";
-    if (passwordInput.type === "text") passwordToggle.click();
 
     run(async () => {
       try {
