@@ -71,7 +71,7 @@
         <label for="home-github">GitHub 链接</label>
         <input id="home-github" type="url" maxlength="2048" placeholder="https://github.com/…">
         <h3>主页模块</h3>
-        <p class="editor-help">选择 Markdown 文档可自动链接，标题和简介留空时沿用文档内容。隐藏笔记始终仅登录可见。</p>
+        <p class="editor-help">选择 Markdown 文档可自动链接，标题和简介留空时沿用文档内容。自动收录的笔记可通过添加同名文档条目单独设置权限。隐藏笔记可设为答题可见，完全公开需在笔记中取消隐藏。同一文档以最严格的条目权限为准。</p>
         <div id="module-fields"></div>
         <div class="editor-row">
           <button id="add-module" type="button">添加模块</button>
@@ -83,6 +83,16 @@
       <p id="homepage-editor-message" class="editor-help" hidden></p>
     </form>
 
+    <form id="guest-settings" hidden>
+      <fieldset>
+        <legend>临时访客</legend>
+        <label class="markdown-smart-toggle"><input id="guest-enabled" type="checkbox"> 开启访客答题</label>
+        <label>题目<input id="guest-question" maxlength="200" placeholder="输入给访客的问题"></label>
+        <label>答案<input id="guest-secret" type="password" autocomplete="new-password" maxlength="120" placeholder="首次启用必填，留空保留原答案"></label>
+        <p class="editor-help">答案区分大小写，忽略首尾空格。答对后可查看 30 分钟。更改设置会使原访客凭证失效。</p>
+        <button type="submit">保存访客设置</button>
+      </fieldset>
+    </form>
     <form id="appearance-editor" hidden>
       <fieldset>
         <legend>背景</legend>
@@ -175,7 +185,11 @@
     <label>标题<input data-title maxlength="120"></label>
     <label>简介（Markdown）<textarea data-description rows="2" maxlength="360"></textarea></label>
     <label data-address>链接<input data-url maxlength="2048" placeholder="可选，https://… 或 / 开头的站内地址"></label>
-    <label class="markdown-smart-toggle"><input type="checkbox" data-hidden> 仅登录可见</label>
+    <label>可见范围<select data-visibility>
+      <option value="public">公开</option>
+      <option value="guest">答题可见</option>
+      <option value="admin">仅管理员可见</option>
+    </select></label>
     <div class="editor-row">
       <button type="button" data-up>上移</button>
       <button type="button" data-down>下移</button>
@@ -196,3 +210,12 @@
     </div>
   </div>
 </template>
+
+<dialog id="guest-dialog" class="editor-panel" aria-labelledby="guest-heading">
+  <form id="guest-form">
+    <div class="editor-heading-row"><h2 id="guest-heading">访客答题</h2><button type="button" id="guest-close" aria-label="关闭">×</button></div>
+    <label><span id="guest-prompt"></span><input id="guest-answer" required maxlength="120" autocomplete="off" placeholder="输入答案"></label>
+    <p class="editor-help" id="guest-status" role="status">答对后可临时查看指定内容，权限持续 30 分钟。</p>
+    <button type="submit">确认答案</button>
+  </form>
+</dialog>

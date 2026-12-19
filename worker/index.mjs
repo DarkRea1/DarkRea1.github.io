@@ -294,6 +294,12 @@ function homepageLink(value, origin, label, allowRelative = false) {
   throw new RequestError(400, `${label}请填写有效的 HTTPS 链接${allowRelative ? "或站内路径" : ""}。`);
 }
 
+function visibilityOf(item) {
+  const level = item.visibility ?? (item.hidden ? "admin" : "public");
+  if (!["public", "guest", "admin"].includes(level)) throw new RequestError(400, "请选择可见范围。");
+  return level;
+}
+
 function validateHomepage(settings, origin) {
   if (!Array.isArray(settings?.modules) || settings.modules.length > 24) {
     throw new RequestError(400, "请刷新页面，主页最多可添加 24 个模块。");
@@ -319,7 +325,8 @@ function validateHomepage(settings, origin) {
             description: homepageText(item?.description, 360, "条目简介"),
             url: note ? "" : homepageLink(item?.url, origin, "条目链接", true),
             note,
-            hidden: item?.hidden === true,
+            visibility: visibilityOf(item),
+            hidden: visibilityOf(item) !== "public",
           };
         }),
       };
@@ -375,15 +382,74 @@ async function handle(request, env) {
   if (pathname === "/homepage") {
     if (request.method === "GET") {
       const { content, sha } = await readFile(env, homepagePath);
-      return { settings: JSON.parse(content), sha, supportsModules: true };
+      return { settings: JSON.parse(content), sha, supportsModules: true, supportsGuests: true };
     }
     if (request.method === "PUT") {
       const { settings, sha } = await readJson(request, 128 * 1024);
+      if (settings?.modules?.some(block => block.items?.some(item => !item.visibility))) {
+        throw new RequestError(409, "请刷新页面后再编辑可见范围。");
+      }
       const clean = validateHomepage(settings, env.SITE_ORIGIN);
       return writeFile(env, homepagePath, JSON.stringify(clean, null, 2) + "\n", sha, "Update homepage content");
     }
   }
   throw new RequestError(404, "请求路径不存在。");
+}
+
+async function mac(secret, text, signature) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  if (signature === undefined) {
+    return base64(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(text))));
+  }
+  return crypto.subtle.verify("HMAC", key, Uint8Array.from(atob(signature), c => c.charCodeAt(0)), encoder.encode(text));
+}
+
+async function guestApi(request, env, path, ip) {
+  const store = env.GUEST_ACCESS;
+  const config = await store.get("challenge", "json");
+  if (path === "/guest/settings") {
+    if (!await hasPassword(request, env.ADMIN_PASSWORD)) throw new RequestError(401, "请重新登录。");
+    if (request.method === "GET") return { question: config?.question || "", enabled: !!config?.enabled };
+    const input = await readJson(request, 4096);
+    const question = homepageText(input.question, 200, "题目", input.enabled === true);
+    const answer = homepageText(input.answer, 120, "答案");
+    if (input.enabled && !answer && !config?.answer) throw new RequestError(400, "首次启用时请设置答案。");
+    await store.put("challenge", JSON.stringify({
+      question, enabled: input.enabled === true, secret: crypto.randomUUID(),
+      answer: answer ? await mac(env.ADMIN_PASSWORD, "answer:" + answer) : config?.answer,
+    }));
+    return { ok: true };
+  }
+  if (path === "/guest/question" && request.method === "GET") {
+    return { question: config?.enabled ? config.question : "" };
+  }
+  if (!config?.enabled) throw new RequestError(403, "访客访问尚未开启。");
+  if (path === "/guest/unlock" && request.method === "PUT") {
+    if (!(await env.ANSWER_LIMITER.limit({key: ip})).success) throw new RequestError(429, "尝试次数过多，请稍后再试。");
+    const { answer } = await readJson(request, 2048);
+    const value = homepageText(answer, 120, "答案", true);
+    if (!await mac(env.ADMIN_PASSWORD, "answer:" + value, config.answer)) throw new RequestError(403, "答案不正确，请重试。");
+    const expires = Date.now() + 1800000;
+    return { expires, token: expires + "." + await mac(config.secret, String(expires)) };
+  }
+  const match = request.headers.get("Authorization")?.match(/^Guest (\d{13})\.([A-Za-z0-9+/]{43}=)$/);
+  if (request.method !== "GET" || !match || Number(match[1]) <= Date.now() ||
+      !await mac(config.secret, match[1], match[2])) throw new RequestError(401, "访客权限已过期，请重新答题。");
+  const { modules } = JSON.parse((await readFile(env, homepagePath)).content);
+  const admins = new Set(modules.flatMap(b => b.items.filter(i => visibilityOf(i) === "admin").map(i => i.note)).filter(Boolean));
+  if (path === "/guest/homepage") {
+    return { modules: modules.map(b => ({
+      title: b.title, autoNotes: b.autoNotes,
+      items: b.items.filter(i => visibilityOf(i) !== "admin" && !admins.has(i.note)),
+    })).filter(b => b.items.length || b.autoNotes) };
+  }
+  const slug = path.match(/^\/guest\/notes\/([a-z0-9-]+)$/)?.[1];
+  if (!slug || !noteName.test(slug) || admins.has(slug) ||
+      !modules.some(b => b.items.some(i => i.note === slug && visibilityOf(i) === "guest"))) {
+    throw new RequestError(403, "此内容不在访客范围内。");
+  }
+  return { content: (await readFile(env, "_notes/" + slug + ".md")).content };
 }
 
 export default {
@@ -414,6 +480,8 @@ export default {
       const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
       const { success } = await env.LOGIN_LIMITER.limit({ key });
       if (!success) return respond({ error: "请求次数过多，请稍后重试。" }, 429);
+      const path = new URL(request.url).pathname;
+      if (path.startsWith("/guest/")) return respond(await guestApi(request, env, path, key));
       if (!await hasPassword(request, env.ADMIN_PASSWORD)) {
         return respond({ error: "密码不正确。" }, 401);
       }

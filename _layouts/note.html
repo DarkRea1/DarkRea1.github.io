@@ -1,11 +1,13 @@
 ---
 layout: default
 ---
+{% capture level %}{% include note-access.html doc=page %}{% endcapture %}{% assign level = level | strip %}
 {% if site.editor_api_url != "" %}
 <button id="open-login" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="登录" data-editor-locked></button>
 {% endif %}
 <header>
   <nav class="note-nav" aria-label="笔记导航">
+    {% if level == "guest" %}<button class="note-edit-trigger" id="open-guest" type="button" hidden>访客答题</button>{% endif %}
     {% if site.editor_api_url != "" %}
     <a class="note-edit-trigger" href="{{ '/' | relative_url }}" data-editor-unlocked hidden>返回主页</a>
     <button id="open-editor" class="note-edit-trigger" type="button" aria-haspopup="dialog" aria-controls="editor"
@@ -13,11 +15,11 @@ layout: default
     {% else %}
     <a href="{{ site.github_repository_url }}/edit/{{ site.publishing_branch }}/{{ page.path | uri_escape | escape }}">在 GitHub 编辑原文</a>
     {% endif %}
-    <button type="button" class="note-edit-trigger" id="print-note"{% if page.hide_from_home == true %} data-editor-unlocked hidden{% endif %}>保存为 PDF</button>
+    <button type="button" class="note-edit-trigger" id="print-note"{% if level != "public" %} data-editor-unlocked hidden{% endif %}>保存为 PDF</button>
   </nav>
 </header>
 <main>
-  {% if page.hide_from_home == true %}
+  {% if level != "public" %}
   <article class="markdown" data-print-title="{{ page.title | escape }}" id="hidden-note-body" data-editor-unlocked hidden></article>
   {% else %}
   <article class="markdown" data-print-title="{{ page.title | escape }}">

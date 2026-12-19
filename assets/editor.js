@@ -99,7 +99,7 @@ class EditorError extends Error {
   }
 }
 
-async function api(path, data) {
+async function api(path, data, auth = "Bearer " + credential) {
   const binary = data instanceof Blob;
   const response = await fetch(apiUrl + path, {
     method: data === undefined ? "GET" : "PUT",
@@ -108,7 +108,7 @@ async function api(path, data) {
     redirect: "error",
     signal: AbortSignal.timeout(binary ? 90000 : 15000),
     headers: {
-      Authorization: `Bearer ${credential}`,
+      Authorization: auth,
       ...(data === undefined ? {} : { "Content-Type": binary ? "application/octet-stream" : "application/json" }),
     },
     body: binary || data === undefined ? data : JSON.stringify(data),
@@ -143,12 +143,12 @@ async function renderHiddenNote(article, content) {
 
 export async function readHiddenNote(slug) {
   try {
-    const file = await api(`/notes/${encodeURIComponent(slug)}`);
+    const file = guestSession ? await guestRead("/notes/" + slug) : await api(`/notes/${encodeURIComponent(slug)}`);
     const article = document.createElement("article");
     await renderHiddenNote(article, file.content);
     return article;
   } catch (error) {
-    if (error.status === 401) showLogin();
+    if (error.status === 401 && !guestSession) showLogin();
     throw error;
   }
 }
@@ -560,7 +560,7 @@ const catalog = new Map();
 for (const a of byId("note-catalog")?.content.querySelectorAll("a") || []) {
   catalog.set(a.dataset.slug, {
     title: a.textContent, description: a.dataset.description, url: a.getAttribute("href"),
-    hidden: a.dataset.hidden === "true",
+    hidden: a.dataset.hidden === "true", access: a.dataset.access,
   });
 }
 
@@ -590,7 +590,11 @@ function addItem(parent, item = {}) {
   title.value = item.title || "";
   description.value = item.description || "";
   row.querySelector("[data-url]").value = item.url || "";
-  row.querySelector("[data-hidden]").checked = !!item.hidden;
+  const visibility = row.querySelector("[data-visibility]");
+  visibility.value = item.visibility || (item.hidden ? "admin" : "public");
+  select.addEventListener("change", () => {
+    if (catalog.get(select.value)?.hidden && visibility.value === "public") visibility.value = "admin";
+  });
   select.onchange = () => {
     const doc = catalog.get(select.value);
     title.required = !select.value;
@@ -629,7 +633,8 @@ function readHomepageInputs() {
           description: row.querySelector("[data-description]").value.trim(),
           url: note ? "" : row.querySelector("[data-url]").value.trim(),
           note,
-          hidden: row.querySelector("[data-hidden]").checked,
+          visibility: row.querySelector("[data-visibility]").value,
+          hidden: row.querySelector("[data-visibility]").value !== "public",
         };
       }),
     })),
@@ -645,8 +650,8 @@ async function loadHomepage() {
   homeMessage.hidden = supportsHomepageEditor;
   homeMessage.textContent = supportsHomepageEditor ? "" : "主页内容编辑需要新版 Cloudflare Worker。";
   if (!supportsHomepageEditor) return;
-  const { settings, sha, supportsModules } = await api("/homepage");
-  if (!supportsModules) throw new Error("请先更新 Cloudflare Worker。");
+  const { settings, sha, supportsModules, supportsGuests } = await api("/homepage");
+  if (!supportsModules || !supportsGuests) throw new Error("请先更新 Cloudflare Worker。");
   homepageSha = sha;
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
@@ -672,7 +677,7 @@ function itemArticle(item) {
     if (item.note) {
       link.dataset.readNote = "";
       link.dataset.noteSlug = item.note;
-      if (catalog.get(item.note)?.hidden) article.dataset.hiddenNote = "";
+      if (item.restricted) article.dataset.hiddenNote = "";
     }
     link.textContent = item.title;
     heading.append(link);
@@ -681,7 +686,7 @@ function itemArticle(item) {
   }
   if (item.hidden) {
     const label = document.createElement("small");
-    label.textContent = " · 仅登录可见";
+    label.textContent = item.guest ? " · 答题可见" : " · 仅管理员可见";
     heading.append(label);
   }
   description.className = "home-markdown project-description";
@@ -705,7 +710,13 @@ function renderHomepage(settings) {
   renderModules(settings.modules, true);
 }
 
-function moduleSections(modules, authenticated) {
+function moduleSections(modules, authenticated, guest = false) {
+  const permissions = new Map();
+  for (const block of modules) for (const item of block.items) {
+    if (item.note && permissions.get(item.note) !== "admin" && item.hidden) {
+      permissions.set(item.note, item.visibility || "admin");
+    }
+  }
   const sections = [];
   for (const block of modules) {
     const section = document.createElement("section");
@@ -720,10 +731,12 @@ function moduleSections(modules, authenticated) {
     for (const item of items) {
       const doc = catalog.get(item.note);
       if (item.note && !doc) continue;
-      const hidden = item.hidden || doc?.hidden;
-      if (hidden && !authenticated) continue;
+      const level = permissions.get(item.note) || item.visibility;
+      const shared = level === "guest";
+      const hidden = item.hidden || shared || level === "admin" || doc?.hidden || (doc?.access && doc.access !== "public");
+      if (hidden && !authenticated && !(guest && shared)) continue;
       section.append(itemArticle({
-        note: item.note, hidden, url: doc?.url || item.url,
+        note: item.note, hidden, guest: shared, restricted: hidden, url: doc?.url || item.url,
         title: item.title || doc?.title || "",
         description: item.description || doc?.description || "",
       }));
@@ -733,9 +746,9 @@ function moduleSections(modules, authenticated) {
   return sections;
 }
 
-function renderModules(modules, authenticated) {
+function renderModules(modules, authenticated, guest = false) {
   const grid = document.querySelector(".home-grid");
-  grid.replaceChildren(...moduleSections(modules, authenticated));
+  grid.replaceChildren(...moduleSections(modules, authenticated, guest));
   renderHomeMarkdown(grid).catch(() => {});
 }
 
@@ -756,6 +769,7 @@ function openEditor(view = "notes") {
   notesView.setAttribute("aria-pressed", String(mode === "notes"));
   homeView.setAttribute("aria-pressed", String(home));
   appearanceEditor.hidden = !style;
+  guestSettings.hidden = !style;
   noteEditor.hidden = mode !== "notes";
   homeEditor.hidden = !home;
   if (!busy) {
@@ -802,7 +816,118 @@ function clearAudition() {
   auditionStatus.hidden = true;
 }
 
-loginTrigger.addEventListener("click", () => openEditor("login"));
+const guestButton = byId("open-guest");
+const guestSettings = byId("guest-settings");
+const guestDialog = byId("guest-dialog");
+const guestKey = "homepage-guest";
+let guestSession, guestTimer;
+
+function clearGuest() {
+  clearTimeout(guestTimer);
+  guestSession = null;
+  try { sessionStorage.removeItem(guestKey); } catch {}
+}
+
+function leaveGuest() {
+  clearGuest();
+  location.reload();
+}
+
+async function guestRead(path) {
+  const session = guestSession;
+  if (!session || session.expires <= Date.now()) {
+    leaveGuest();
+    throw new Error("请重新答题。");
+  }
+  try {
+    return await api("/guest" + path, undefined, "Guest " + session.token);
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) leaveGuest();
+    throw error;
+  }
+}
+
+async function enterGuest(session) {
+  guestSession = session;
+  try {
+    if (styleTrigger) {
+      const { modules } = await guestRead("/homepage");
+      if (guestSession !== session || unlocked) return;
+      renderModules(modules, false, true);
+    } else {
+      const { content } = await guestRead("/notes/" + standaloneNote);
+      if (guestSession !== session || unlocked) return;
+      await renderHiddenNote(hiddenNoteBody, content);
+      hiddenNoteBody.hidden = false;
+      byId("print-note").hidden = false;
+    }
+    try { sessionStorage.setItem(guestKey, JSON.stringify(session)); } catch {}
+    guestButton.textContent = "退出访客";
+    guestButton.hidden = false;
+    guestTimer = setTimeout(leaveGuest, Math.max(0, session.expires - Date.now()));
+  } catch (error) {
+    clearGuest();
+    throw error;
+  }
+}
+
+async function loadChallenge() {
+  if (!guestButton || !apiUrl) return;
+  try {
+    const { question } = await api("/guest/question", undefined, "");
+    if (unlocked || guestSession) return;
+    byId("guest-prompt").textContent = question;
+    guestButton.hidden = !question;
+    guestButton.textContent = "访客答题";
+  } catch { guestButton.hidden = true; }
+}
+
+guestButton?.addEventListener("click", () => {
+  if (guestSession) return leaveGuest();
+  guestDialog.showModal();
+  byId("guest-answer").focus();
+});
+byId("guest-close").onclick = () => guestDialog.close();
+guestDialog.onclose = () => byId("guest-answer").value = "";
+byId("guest-form").onsubmit = async event => {
+  event.preventDefault();
+  const submit = event.target.querySelector("[type=submit]");
+  submit.disabled = true;
+  byId("guest-status").textContent = "正在验证…";
+  try {
+    const session = await api("/guest/unlock", { answer: byId("guest-answer").value }, "");
+    if (!guestDialog.open || unlocked) return;
+    await enterGuest(session);
+    guestDialog.close();
+  } catch (error) {
+    byId("guest-status").textContent = error.message;
+  } finally { submit.disabled = false; }
+};
+guestSettings.onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    await api("/guest/settings", {
+      enabled: byId("guest-enabled").checked,
+      question: byId("guest-question").value,
+      answer: byId("guest-secret").value,
+    });
+    byId("guest-secret").value = "";
+    status.textContent = "访客设置已保存，全球同步可能需要约一分钟。";
+  });
+};
+if (guestButton) {
+  let stored;
+  try { stored = JSON.parse(sessionStorage.getItem(guestKey)); } catch {}
+  if (stored?.expires > Date.now()) enterGuest(stored).catch(loadChallenge);
+  else loadChallenge();
+  window.addEventListener("pageshow", () => {
+    if (guestSession && guestSession.expires <= Date.now()) leaveGuest();
+  });
+}
+loginTrigger.addEventListener("click", () => {
+  if (guestSession) return leaveGuest();
+  openEditor("login");
+});
 editorTrigger.addEventListener("click", () => {
   if (standaloneNote) openNoteEditor(standaloneNote);
   else openEditor("notes");
@@ -877,9 +1002,16 @@ if (!apiUrl) {
           appearanceSha = appearance.sha;
           showAppearanceInputs(savedAppearance);
         }
+        if (styleTrigger && !unlocked) {
+          const config = await api("/guest/settings");
+          byId("guest-enabled").checked = config.enabled;
+          byId("guest-question").value = config.question;
+        }
         if (mode === "notes" && requestedNote) await loadRequestedNote();
         if (styleTrigger && supportsHomepageEditor) await loadHomepage();
         if (hiddenNoteBody) await renderHiddenNote(hiddenNoteBody, savedNote);
+        clearGuest();
+        if (guestButton) guestButton.hidden = true;
         unlocked = true;
         workspace.hidden = false;
         logout.hidden = false;
@@ -905,6 +1037,8 @@ if (!apiUrl) {
         !confirm("退出编辑会丢弃本页未保存的修改。继续吗？")) return;
     showLogin();
     unlocked = false;
+    guestSettings.reset();
+    loadChallenge();
     requestedNote = standaloneNote || (noteOpener ? openNote : "");
     loadNote("");
     trackFields.replaceChildren();

@@ -12,3 +12,12 @@ GITHUB_BRANCH = "main"
 name = "LOGIN_LIMITER"
 namespace_id = "1001"
 simple = { limit = 30, period = 60 }
+
+[[kv_namespaces]]
+binding = "GUEST_ACCESS"
+id = "7284558be993485c88170034ea3f97f8"
+
+[[ratelimits]]
+name = "ANSWER_LIMITER"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }

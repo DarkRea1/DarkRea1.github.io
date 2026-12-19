@@ -899,3 +899,7 @@ html:has(.editor-panel[open]) {
 .home-module .track-fields { padding-inline: .75rem; border-left: 2px solid currentColor; }
 .homepage-preview section { margin-top: 1.25rem; }
 .home-grid article { overflow-wrap: anywhere; }
+
+#open-guest[hidden], #guest-settings[hidden] { display: none; }
+#guest-dialog { width: min(26rem, calc(100% - 2rem)); overflow-wrap: anywhere; }
+#guest-settings { margin-bottom: 1rem; }
