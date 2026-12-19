@@ -19,7 +19,7 @@ title: 个人主页
 <template id="note-catalog">
   {% for note in notes %}
   {% capture level %}{% include note-access.html doc=note %}{% endcapture %}{% assign level = level | strip %}
-  <a data-access="{{ level | strip }}" data-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" data-description="{{ note.description | escape }}" data-hidden="{{ note.hide_from_home }}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
+  <a data-access="{{ level | strip }}" data-slug="{{ note.path | split: '/' | last | remove: '.md' | escape }}" data-description="{{ note.description | escape }}" data-visibility="{% if note.visibility %}{{ note.visibility | escape }}{% elsif note.hide_from_home %}admin{% else %}public{% endif %}" href="{{ note.url | relative_url | escape }}">{{ note.title | escape }}</a>
   {% endfor %}
 </template>
 <main class="home-grid">
@@ -36,7 +36,7 @@ title: 个人主页
           {% if level != "public" %}{% continue %}{% endif %}
           {% unless doc %}{% continue %}{% endunless %}
         {% endif %}
-        {% if item.hidden or item.visibility == "guest" or item.visibility == "admin" or doc.hide_from_home %}{% continue %}{% endif %}
+        {% if item.hidden or item.visibility == "guest" or item.visibility == "admin" %}{% continue %}{% endif %}
         {% include module-item.html entry=item document=doc %}
       {% endfor %}
       {% if block.autoNotes %}

@@ -1,12 +1,16 @@
 {%- assign access = "public" -%}
-{%- if include.doc.hide_from_home -%}{%- assign access = "admin" -%}{%- endif -%}
+{%- if include.doc.visibility == "guest" -%}
+  {%- assign access = "guest" -%}
+{%- elsif include.doc.visibility != "public" -%}
+  {%- if include.doc.visibility or include.doc.hide_from_home -%}{%- assign access = "admin" -%}{%- endif -%}
+{%- endif -%}
 {%- assign access_slug = include.doc.path | split: '/' | last | remove: '.md' -%}
 {%- for group in site.data.homepage.modules -%}
   {%- for entry in group.items -%}
     {%- if entry.note == access_slug -%}
       {%- if entry.visibility == "admin" or entry.hidden and entry.visibility != "guest" -%}
-        {%- assign access = "locked" -%}
-      {%- elsif entry.visibility == "guest" and access != "locked" -%}
+        {%- assign access = "admin" -%}
+      {%- elsif entry.visibility == "guest" and access != "admin" -%}
         {%- assign access = "guest" -%}
       {%- endif -%}
     {%- endif -%}

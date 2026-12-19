@@ -1,3 +1,5 @@
+import { noteHomeVisibility } from "../assets/markdown-editing.js";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const noteName = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -361,6 +363,7 @@ async function handle(request, env) {
           !/^title:[ \t]*[^ \t\r\n][^\r\n]*$/m.test(frontMatter[1])) {
         throw new RequestError(400, "笔记须以包含 title 的 YAML 头部开头，且不得超过 256 KiB。");
       }
+      if (!noteHomeVisibility(content)) throw new RequestError(400, "请重新选择笔记可见范围。");
       return writeFile(env, path, content, sha, `${sha === null ? "Add" : "Edit"} note: ${match[1]}`);
     }
   }
@@ -445,11 +448,16 @@ async function guestApi(request, env, path, ip) {
     })).filter(b => b.items.length || b.autoNotes) };
   }
   const slug = path.match(/^\/guest\/notes\/([a-z0-9-]+)$/)?.[1];
-  if (!slug || !noteName.test(slug) || admins.has(slug) ||
-      !modules.some(b => b.items.some(i => i.note === slug && visibilityOf(i) === "guest"))) {
-    throw new RequestError(403, "此内容不在访客范围内。");
+  const denied = new RequestError(403, "此内容不在访客范围内。");
+  if (!slug || !noteName.test(slug) || admins.has(slug)) throw denied;
+  const linked = modules.flatMap(block => block.items).filter(item => item.note === slug);
+  if (!linked.length && !modules.some(block => block.autoNotes)) throw denied;
+  const { content } = await readFile(env, "_notes/" + slug + ".md");
+  const level = noteHomeVisibility(content);
+  if (level === "guest" || (level === "public" && linked.some(item => visibilityOf(item) === "guest"))) {
+    return { content };
   }
-  return { content: (await readFile(env, "_notes/" + slug + ".md")).content };
+  throw denied;
 }
 
 export default {

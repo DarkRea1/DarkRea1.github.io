@@ -15,7 +15,7 @@ const passwordToggle = byId("toggle-password");
 const noteSelect = byId("note-select");
 const noteSlug = byId("note-slug");
 const noteSource = byId("note-source");
-const hideFromHome = byId("note-hide-home");
+const noteVisibility = byId("note-visibility");
 const noteEditor = byId("note-editor");
 const notePreview = byId("note-preview");
 const noteScrollSync = byId("note-scroll-sync");
@@ -228,9 +228,8 @@ function noteDirty() {
 }
 
 function syncNoteHomeVisibility() {
-  const hidden = noteHomeVisibility(noteSource.value);
-  hideFromHome.disabled = hidden === null;
-  hideFromHome.checked = hidden === true;
+  noteVisibility.disabled = !frontMatter.test(noteSource.value);
+  noteVisibility.value = noteHomeVisibility(noteSource.value) || "";
 }
 
 function getMarkdownParser() {
@@ -560,7 +559,7 @@ const catalog = new Map();
 for (const a of byId("note-catalog")?.content.querySelectorAll("a") || []) {
   catalog.set(a.dataset.slug, {
     title: a.textContent, description: a.dataset.description, url: a.getAttribute("href"),
-    hidden: a.dataset.hidden === "true", access: a.dataset.access,
+    visibility: a.dataset.visibility, access: a.dataset.access,
   });
 }
 
@@ -592,9 +591,7 @@ function addItem(parent, item = {}) {
   row.querySelector("[data-url]").value = item.url || "";
   const visibility = row.querySelector("[data-visibility]");
   visibility.value = item.visibility || (item.hidden ? "admin" : "public");
-  select.addEventListener("change", () => {
-    if (catalog.get(select.value)?.hidden && visibility.value === "public") visibility.value = "admin";
-  });
+
   select.onchange = () => {
     const doc = catalog.get(select.value);
     title.required = !select.value;
@@ -731,9 +728,10 @@ function moduleSections(modules, authenticated, guest = false) {
     for (const item of items) {
       const doc = catalog.get(item.note);
       if (item.note && !doc) continue;
-      const level = permissions.get(item.note) || item.visibility;
-      const shared = level === "guest";
-      const hidden = item.hidden || shared || level === "admin" || doc?.hidden || (doc?.access && doc.access !== "public");
+      const entryLevel = permissions.get(item.note) || item.visibility || "public";
+      const noteLevel = (guest ? doc?.access : doc?.visibility) || "public";
+      const shared = ![entryLevel, noteLevel].includes("admin") && [entryLevel, noteLevel].includes("guest");
+      const hidden = item.hidden || entryLevel !== "public" || noteLevel !== "public";
       if (hidden && !authenticated && !(guest && shared)) continue;
       section.append(itemArticle({
         note: item.note, hidden, guest: shared, restricted: hidden, url: doc?.url || item.url,
@@ -1153,8 +1151,8 @@ if (!apiUrl) {
     syncNoteHomeVisibility();
     scheduleNotePreview(180);
   });
-  hideFromHome.addEventListener("change", () => {
-    noteSource.value = setNoteHomeVisibility(noteSource.value, hideFromHome.checked);
+  noteVisibility.addEventListener("change", () => {
+    noteSource.value = setNoteHomeVisibility(noteSource.value, noteVisibility.value);
   });
 
   noteSource.addEventListener("keydown", (event) => {
@@ -1205,7 +1203,7 @@ if (!apiUrl) {
         const field = key => header.match(new RegExp("^" + key + ":[ \\t]*(.*)$", "m"))?.[1].trim().replace(/^["']|["']$/g, "");
         catalog.set(slug, {
           title: field("title") || slug, description: field("description") || "",
-          hidden: noteHomeVisibility(content) !== false, url: "/notes/" + slug + "/",
+          visibility: noteHomeVisibility(content), access: noteHomeVisibility(content), url: "/notes/" + slug + "/",
         });
         if (savedHomepage) renderModules(savedHomepage.modules, true);
       }
@@ -1214,9 +1212,7 @@ if (!apiUrl) {
       noteSlug.readOnly = true;
       publishedNote.href = new URL(`notes/${encodeURIComponent(slug)}/`, new URL(panel.dataset.homeUrl, location.href));
       publishedNote.hidden = false;
-      status.textContent = noteHomeVisibility(content)
-        ? "笔记已保存。部署后仅登录可见。"
-        : "笔记已保存。GitHub Pages 部署完成后，公开文章和首页列表会更新。";
+      status.textContent = "笔记已保存（" + noteVisibility.selectedOptions[0].textContent + "）。部署后自动更新收录列表。";
     });
   });
 

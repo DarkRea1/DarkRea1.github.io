@@ -1,18 +1,22 @@
 export const frontMatter = /^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/;
-const homeVisibility = /^hide_from_home[ \t]*:[ \t]*([^\r\n]*)/gm;
 
 export function noteHomeVisibility(source) {
   const header = source.match(frontMatter)?.[0];
   if (!header) return null;
-  const setting = [...header.matchAll(homeVisibility)].at(-1)?.[1];
-  return /^(?:true|yes|on)(?:[ \t]+#.*)?[ \t]*$/i.test(setting ?? "");
+  const levels = [...header.matchAll(/^visibility[ \t]*:[ \t]*([^\r\n]*)/gm)];
+  if (levels.length > 1) return null;
+  if (levels.length) {
+    return levels[0][1].match(/^(["']?)(public|guest|admin)\1(?:[ \t]+#.*)?[ \t]*$/)?.[2] ?? null;
+  }
+  const legacy = header.match(/^hide_from_home[ \t]*:[ \t]*([^\r\n]*)/m);
+  return legacy && !/^(false|no|off)(?:[ \t]+#.*)?[ \t]*$/i.test(legacy[1]) ? "admin" : "public";
 }
 
-export function setNoteHomeVisibility(source, hidden) {
-  return source.replace(frontMatter, (header) => {
-    const clean = header.replace(/^hide_from_home[ \t]*:[^\r\n]*\r?\n/gm, "");
-    if (!hidden) return clean;
-    return clean.replace(/\r?\n/, (newline) => `${newline}hide_from_home: true${newline}`);
+export function setNoteHomeVisibility(source, level) {
+  if (!["public", "guest", "admin"].includes(level)) return source;
+  return source.replace(frontMatter, header => {
+    const clean = header.replace(/^(?:visibility|hide_from_home)[ \t]*:[^\r\n]*\r?\n/gm, "");
+    return clean.replace(/\r?\n/, newline => newline + "visibility: " + level + newline);
   });
 }
 

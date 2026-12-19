@@ -903,3 +903,6 @@ html:has(.editor-panel[open]) {
 #open-guest[hidden], #guest-settings[hidden] { display: none; }
 #guest-dialog { width: min(26rem, calc(100% - 2rem)); overflow-wrap: anywhere; }
 #guest-settings { margin-bottom: 1rem; }
+
+.editor-panel .note-access-label { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+#note-visibility { width: auto; }
