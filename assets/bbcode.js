@@ -19,7 +19,7 @@ function wrapper(doc, tag, arg, range) {
       if (!/^(?:#[\da-f]{3,8}|[a-z]{3,24})$/i.test(arg)) return;
       box.style.color = arg;
       if (!box.style.color) return;
-      // Give light colors a dark backing on the translucent page and white preview.
+      // Paint the outline first so the original glyph stays full width.
       const rgb = box.style.color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
       if (rgb) {
         const [r, g, b] = rgb.slice(1).map(channel => {
@@ -27,9 +27,8 @@ function wrapper(doc, tag, arg, range) {
           return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
         });
         if (.2126 * r + .7152 * g + .0722 * b > .183) {
-          box.style.backgroundColor = "#101421";
-          box.style.borderRadius = ".18em";
-          box.style.boxDecorationBreak = "clone";
+          box.style.webkitTextStroke = "clamp(1px, 0.085em, 2px) rgba(15, 23, 42, 0.78)";
+          box.style.paintOrder = "stroke fill";
         }
       }
       return box;
