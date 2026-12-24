@@ -18,7 +18,21 @@ function wrapper(doc, tag, arg, range) {
     case "color":
       if (!/^(?:#[\da-f]{3,8}|[a-z]{3,24})$/i.test(arg)) return;
       box.style.color = arg;
-      return box.style.color ? box : null;
+      if (!box.style.color) return;
+      // Give light colors a dark backing on the translucent page and white preview.
+      const rgb = box.style.color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+      if (rgb) {
+        const [r, g, b] = rgb.slice(1).map(channel => {
+          const c = Number(channel) / 255;
+          return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+        });
+        if (.2126 * r + .7152 * g + .0722 * b > .183) {
+          box.style.backgroundColor = "#101421";
+          box.style.borderRadius = ".18em";
+          box.style.boxDecorationBreak = "clone";
+        }
+      }
+      return box;
     case "size": {
       if (!/^\d{1,3}(?:px)?$/i.test(arg)) return;
       const value = parseInt(arg, 10);

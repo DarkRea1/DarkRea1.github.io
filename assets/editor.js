@@ -139,8 +139,7 @@ const hiddenNoteBody = byId("hidden-note-body");
 
 async function renderHiddenNote(article, content) {
   const parser = await getMarkdownParser();
-  article.innerHTML = parser.render(content.replace(frontMatter, ""));
-  applyBBCode(article);
+  article.replaceChildren(renderRichText(parser, content.replace(frontMatter, "")).content);
 }
 
 export async function readHiddenNote(slug) {
@@ -245,6 +244,13 @@ function getMarkdownParser() {
   return markdownParser;
 }
 
+function renderRichText(markdown, source) {
+  const preview = document.createElement("template");
+  preview.innerHTML = markdown.render(source);
+  applyBBCode(preview.content);
+  return preview;
+}
+
 async function renderHomeMarkdown(root) {
   const elements = Array.from(root.querySelectorAll("[data-home-markdown]"), (element) => ({
     element, source: element.textContent,
@@ -253,8 +259,7 @@ async function renderHomeMarkdown(root) {
   const markdown = await getMarkdownParser();
   for (const { element, source } of elements) {
     if (element.isConnected && element.textContent === source) {
-      element.innerHTML = markdown.render(source);
-      applyBBCode(element);
+      element.replaceChildren(renderRichText(markdown, source).content);
     }
   }
 }
@@ -264,9 +269,7 @@ async function renderNotePreview() {
   if (!panel.open || mode !== "notes" || workspace.hidden || notePreviewPane.hidden) return;
   const body = noteSource.value.replace(frontMatter, "");
   notePreviewError.hidden = true;
-  const preview = document.createElement("template");
-  preview.innerHTML = markdown.render(body);
-  applyBBCode(preview.content);
+  const preview = renderRichText(markdown, body);
   notePreview.srcdoc = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">
 <style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
@@ -582,6 +585,57 @@ function createRow(parent, type) {
   return row;
 }
 
+function attachToolbar(field) {
+  const bar = byId("bb-toolbar").content.firstElementChild.cloneNode(true);
+  const color = bar.querySelector("input");
+  const size = bar.querySelector("select");
+  (field.closest(".markdown-panes") || field).before(bar);
+
+  function insert(tag) {
+    let start = field.selectionStart, end = field.selectionEnd;
+    const name = tag.split("=")[0];
+    const open = "[" + tag + "]";
+    const close = "[/" + name + "]";
+    const selected = field.value.slice(start, end);
+    const body = selected || (name === "img" ? "https://" : name === "list" ? "[*]条目一\n[*]条目二" : "");
+    // Recolor or resize the selection without nesting the previous value.
+    if (name === "size" || name === "color") {
+      const before = field.value.slice(0, start);
+      const prev = before.slice(before.lastIndexOf("["));
+      if (prev.startsWith("[" + name + "=") && prev.endsWith("]") && field.value.startsWith(close, end)) {
+        start -= prev.length;
+        end += close.length;
+      }
+    }
+    const replacement = open + body + close;
+    if (field.maxLength >= 0 && field.value.length + replacement.length - (end - start) > field.maxLength) {
+      status.textContent = "添加格式后会超出 " + field.maxLength + " 字的限制，请缩短内容。";
+      return;
+    }
+    const scroll = field.scrollTop;
+    field.focus({ preventScroll: true });
+    field.setRangeText(replacement, start, end, "end");
+    const cursor = start + open.length;
+    if (name === "url") field.setSelectionRange(start + 5, cursor - 1);
+    else field.setSelectionRange(cursor, cursor + body.length);
+    field.scrollTop = scroll;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  bar.addEventListener("click", event => {
+    const tag = event.target.closest("button")?.dataset.tag;
+    if (tag) insert(tag === "color" ? "color=" + color.value : tag);
+  });
+  color.addEventListener("change", () => insert("color=" + color.value));
+  size.addEventListener("change", () => {
+    if (size.value) insert("size=" + size.value);
+    size.value = "";
+  });
+}
+
+attachToolbar(noteSource);
+attachToolbar(homeIntro);
+
 function addItem(parent, item = {}) {
   if (parent.children.length >= 100) return alert("每个模块最多手动添加 100 个条目。");
   const row = createRow(parent, "item");
@@ -596,6 +650,7 @@ function addItem(parent, item = {}) {
   if (item.note && !select.value) select.add(new Option(item.note + ".md（缺失）", item.note, true, true));
   title.value = item.title || "";
   description.value = item.description || "";
+  attachToolbar(description);
   row.querySelector("[data-url]").value = item.url || "";
   const visibility = row.querySelector("[data-visibility]");
   visibility.value = item.visibility || (item.hidden ? "admin" : "public");
@@ -1070,7 +1125,7 @@ if (!apiUrl) {
   });
 
   byId("add-module").addEventListener("click", () => addModule());
-  byId("preview-home").addEventListener("click", () => run(async () => {
+  async function previewHomepage() {
     const settings = readHomepageInputs();
     const heading = document.createElement("h3");
     heading.textContent = settings.title || "主页预览";
@@ -1081,7 +1136,18 @@ if (!apiUrl) {
     homePreview.replaceChildren(heading, intro, ...moduleSections(settings.modules, true));
     await renderHomeMarkdown(homePreview);
     homePreview.hidden = false;
-    status.textContent = "已预览主页 Markdown。";
+  }
+  let homePreviewTimer;
+  homeEditor.addEventListener("input", () => {
+    if (homePreview.hidden) return;
+    clearTimeout(homePreviewTimer);
+    homePreviewTimer = setTimeout(() => {
+      if (!homePreview.hidden) previewHomepage().catch(() => { status.textContent = "主页预览失败。"; });
+    }, 150);
+  });
+  byId("preview-home").addEventListener("click", () => run(async () => {
+    await previewHomepage();
+    status.textContent = "已开启主页实时预览。";
   }));
   homeEditor.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1160,26 +1226,6 @@ if (!apiUrl) {
   });
   noteVisibility.addEventListener("change", () => {
     noteSource.value = setNoteHomeVisibility(noteSource.value, noteVisibility.value);
-  });
-
-  byId("insert-bbcode").addEventListener("change", event => {
-    const menu = event.target;
-    const tag = menu.value;
-    if (!tag) return;
-    menu.value = "";
-    const start = noteSource.selectionStart;
-    const end = noteSource.selectionEnd;
-    const selected = noteSource.value.slice(start, end);
-    const open = "[" + tag + "]";
-    const name = tag.split("=")[0];
-    const body = selected || (name === "img" ? "https://" : name === "list" ? "[*]条目一\n[*]条目二" : "");
-    const value = open + body + "[/" + name + "]";
-    noteSource.focus();
-    noteSource.setRangeText(value, start, end, "end");
-    const cursor = start + open.length;
-    if (name === "url") noteSource.setSelectionRange(start + 5, cursor - 1);
-    else noteSource.setSelectionRange(cursor, cursor + body.length);
-    noteSource.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
   noteSource.addEventListener("keydown", (event) => {

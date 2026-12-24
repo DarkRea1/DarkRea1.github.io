@@ -907,5 +907,31 @@ html:has(.editor-panel[open]) {
 .editor-panel .note-access-label { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
 #note-visibility { width: auto; }
 
-.bb-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; margin: .65rem 0; }
-#insert-bbcode { width: auto; }
+.bb-tools {
+  display: flex;
+  align-items: center;
+  gap: .18rem;
+  max-width: 100%;
+  margin: .4rem 0;
+  padding: .24rem;
+  border: 1px solid #ffffffa0;
+  border-radius: .85rem;
+  background: #ffffff50;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.editor-panel .bb-tools > * {
+  flex: none;
+  min-width: 1.85rem;
+  height: 1.95rem;
+  margin: 0;
+  padding: 0 .35rem;
+  font-size: .85rem;
+  border-radius: .55rem;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.editor-panel .bb-tools button { background: transparent; border-color: transparent; }
+.editor-panel .bb-tools button:hover { background: #fff9; }
+.editor-panel .bb-tools input[type=color] { width: 2rem; padding: .15rem; cursor: pointer; }
+.editor-panel .bb-tools select { width: auto; }

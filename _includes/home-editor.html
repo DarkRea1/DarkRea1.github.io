@@ -49,19 +49,6 @@
             </select>
           </label>
         </div>
-        <div class="bb-tools">
-          <select id="insert-bbcode" aria-label="插入 BBCode">
-            <option value="">插入 BBCode</option>
-            <option value="b">粗体</option><option value="i">斜体</option>
-            <option value="u">下划线</option><option value="s">删除线</option>
-            <option value="color=#2563eb">颜色</option><option value="size=20">字号</option>
-            <option value="mark">高亮</option><option value="center">居中</option>
-            <option value="url=https://">链接</option><option value="img">图片</option>
-            <option value="quote">引用</option><option value="code">代码</option>
-            <option value="spoiler">折叠内容</option><option value="list">列表</option>
-          </select>
-          <span class="editor-help">选中文字后插入格式，也可直接输入 [b]粗体[/b]。</span>
-        </div>
         <div class="markdown-panes">
           <div class="markdown-pane">
             <label for="note-source">Markdown / BBCode 源码</label>
@@ -202,7 +189,7 @@
   <div class="track-fields">
     <label>链接来源<select data-note></select></label>
     <label>标题<input data-title maxlength="120"></label>
-    <label>简介（Markdown / BBCode）<textarea data-description rows="2" maxlength="360"></textarea></label>
+    <div>简介（Markdown / BBCode）<textarea aria-label="条目简介" data-description rows="2" maxlength="360"></textarea></div>
     <label data-address>链接<input data-url maxlength="2048" placeholder="可选，https://… 或 / 开头的站内地址"></label>
     <label>可见范围<select data-visibility>
       <option value="public">公开</option>
@@ -238,3 +225,26 @@
     <button type="submit">确认答案</button>
   </form>
 </dialog>
+
+<template id="bb-toolbar">
+  <div class="bb-tools" role="group" aria-label="BBCode 格式工具栏">
+    <button type="button" data-tag="b" title="粗体"><strong>B</strong></button>
+    <button type="button" data-tag="i" title="斜体"><em>I</em></button>
+    <button type="button" data-tag="u" title="下划线"><u>U</u></button>
+    <button type="button" data-tag="s" title="删除线"><s>S</s></button>
+    <input type="color" value="#2563eb" title="选择文字颜色" aria-label="选择文字颜色">
+    <button type="button" data-tag="color" title="应用当前颜色">颜色</button>
+    <select aria-label="选择字号" title="字号（像素）">
+      <option value="">字号</option>
+      <option value="10">10 px</option><option value="12">12 px</option><option value="14">14 px</option><option value="16">16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option><option value="36">36 px</option><option value="40">40 px</option><option value="48">48 px</option><option value="56">56 px</option><option value="64">64 px</option><option value="72">72 px</option>
+    </select>
+    <button type="button" data-tag="mark">高亮</button>
+    <button type="button" data-tag="center">居中</button>
+    <button type="button" data-tag="url=https://">链接</button>
+    <button type="button" data-tag="img">图片</button>
+    <button type="button" data-tag="quote">引用</button>
+    <button type="button" data-tag="code">代码</button>
+    <button type="button" data-tag="spoiler">折叠</button>
+    <button type="button" data-tag="list">列表</button>
+  </div>
+</template>
