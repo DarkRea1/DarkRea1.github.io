@@ -906,3 +906,6 @@ html:has(.editor-panel[open]) {
 
 .editor-panel .note-access-label { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
 #note-visibility { width: auto; }
+
+.bb-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; margin: .65rem 0; }
+#insert-bbcode { width: auto; }

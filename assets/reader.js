@@ -1,3 +1,4 @@
+import { applyBBCode } from "./bbcode.js";
 import { openNoteEditor, readHiddenNote } from "./editor.js";
 import { bringMusicToFront } from "./appearance.js";
 
@@ -75,6 +76,7 @@ async function openNote(link) {
       if (!response.ok) throw new Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       article = page.querySelector("article.markdown");
+      applyBBCode(article);
     }
     if (pending !== controller || !reader.open) return;
     if (!article) throw new Error();

@@ -26,7 +26,7 @@
     </div>
     <form id="note-editor" hidden>
       <fieldset>
-        <legend>编辑 Markdown</legend>
+        <legend>编辑 Markdown / BBCode</legend>
         <div id="note-file-controls">
           <label for="note-select">文章</label>
           <select id="note-select">
@@ -49,9 +49,22 @@
             </select>
           </label>
         </div>
+        <div class="bb-tools">
+          <select id="insert-bbcode" aria-label="插入 BBCode">
+            <option value="">插入 BBCode</option>
+            <option value="b">粗体</option><option value="i">斜体</option>
+            <option value="u">下划线</option><option value="s">删除线</option>
+            <option value="color=#2563eb">颜色</option><option value="size=20">字号</option>
+            <option value="mark">高亮</option><option value="center">居中</option>
+            <option value="url=https://">链接</option><option value="img">图片</option>
+            <option value="quote">引用</option><option value="code">代码</option>
+            <option value="spoiler">折叠内容</option><option value="list">列表</option>
+          </select>
+          <span class="editor-help">选中文字后插入格式，也可直接输入 [b]粗体[/b]。</span>
+        </div>
         <div class="markdown-panes">
           <div class="markdown-pane">
-            <label for="note-source">Markdown 源码</label>
+            <label for="note-source">Markdown / BBCode 源码</label>
             <textarea id="note-source" rows="16" spellcheck="false" aria-describedby="note-edit-help" required></textarea>
           </div>
           <button id="note-scroll-sync" type="button" aria-pressed="true" aria-controls="note-source note-preview">同步滚动</button>
@@ -72,7 +85,7 @@
         <legend>主页内容</legend>
         <label for="home-title">主页名称</label>
         <input id="home-title" type="text" maxlength="80" required>
-        <label for="home-intro">个人简介（Markdown）</label>
+        <label for="home-intro">个人简介（Markdown / BBCode）</label>
         <textarea id="home-intro" rows="3" maxlength="240"></textarea>
         <label for="home-github">GitHub 链接</label>
         <input id="home-github" type="url" maxlength="2048" placeholder="https://github.com/…">
@@ -189,7 +202,7 @@
   <div class="track-fields">
     <label>链接来源<select data-note></select></label>
     <label>标题<input data-title maxlength="120"></label>
-    <label>简介（Markdown）<textarea data-description rows="2" maxlength="360"></textarea></label>
+    <label>简介（Markdown / BBCode）<textarea data-description rows="2" maxlength="360"></textarea></label>
     <label data-address>链接<input data-url maxlength="2048" placeholder="可选，https://… 或 / 开头的站内地址"></label>
     <label>可见范围<select data-visibility>
       <option value="public">公开</option>

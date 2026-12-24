@@ -1,3 +1,4 @@
+import { applyBBCode } from "./bbcode.js";
 import { appearanceReady, applyAppearance, applyGlassTransparency, bringMusicToFront, glassTransparency, mediaUrl } from "./appearance.js";
 import { frontMatter, markdownContinuation, noteHomeVisibility, setNoteHomeVisibility } from "./markdown-editing.js";
 
@@ -139,6 +140,7 @@ const hiddenNoteBody = byId("hidden-note-body");
 async function renderHiddenNote(article, content) {
   const parser = await getMarkdownParser();
   article.innerHTML = parser.render(content.replace(frontMatter, ""));
+  applyBBCode(article);
 }
 
 export async function readHiddenNote(slug) {
@@ -250,7 +252,10 @@ async function renderHomeMarkdown(root) {
   if (!elements.length) return;
   const markdown = await getMarkdownParser();
   for (const { element, source } of elements) {
-    if (element.isConnected && element.textContent === source) element.innerHTML = markdown.render(source);
+    if (element.isConnected && element.textContent === source) {
+      element.innerHTML = markdown.render(source);
+      applyBBCode(element);
+    }
   }
 }
 
@@ -259,10 +264,13 @@ async function renderNotePreview() {
   if (!panel.open || mode !== "notes" || workspace.hidden || notePreviewPane.hidden) return;
   const body = noteSource.value.replace(frontMatter, "");
   notePreviewError.hidden = true;
+  const preview = document.createElement("template");
+  preview.innerHTML = markdown.render(body);
+  applyBBCode(preview.content);
   notePreview.srcdoc = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">
 <style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}body{color:#1f2937;font:16px/1.65 system-ui,sans-serif;margin:.8rem;overflow-wrap:anywhere}main>:first-child{margin-top:0}img{max-width:100%}pre{overflow:auto;background:#f3f6fa;padding:.75rem}table{border-collapse:collapse}td,th{padding:.25rem .5rem;border:1px solid #cbd5e1}a{color:#1756a9}</style>
-<main>${markdown.render(body)}</main></html>`;
+<main>${preview.innerHTML}</main></html>`;
 }
 
 function scrollRange(element) {
@@ -1154,6 +1162,26 @@ if (!apiUrl) {
     noteSource.value = setNoteHomeVisibility(noteSource.value, noteVisibility.value);
   });
 
+  byId("insert-bbcode").addEventListener("change", event => {
+    const menu = event.target;
+    const tag = menu.value;
+    if (!tag) return;
+    menu.value = "";
+    const start = noteSource.selectionStart;
+    const end = noteSource.selectionEnd;
+    const selected = noteSource.value.slice(start, end);
+    const open = "[" + tag + "]";
+    const name = tag.split("=")[0];
+    const body = selected || (name === "img" ? "https://" : name === "list" ? "[*]条目一\n[*]条目二" : "");
+    const value = open + body + "[/" + name + "]";
+    noteSource.focus();
+    noteSource.setRangeText(value, start, end, "end");
+    const cursor = start + open.length;
+    if (name === "url") noteSource.setSelectionRange(start + 5, cursor - 1);
+    else noteSource.setSelectionRange(cursor, cursor + body.length);
+    noteSource.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
   noteSource.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
@@ -1299,3 +1327,4 @@ else if (requestedNote || location.hash === "#editor") {
   else openEditor("notes");
 }
 if (styleTrigger) renderPublishedHomepageMarkdown();
+else applyBBCode(document.querySelector("article.markdown:not(#hidden-note-body)"));
