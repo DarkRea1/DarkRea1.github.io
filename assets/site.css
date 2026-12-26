@@ -935,3 +935,36 @@ html:has(.editor-panel[open]) {
 .editor-panel .bb-tools button:hover { background: #fff9; }
 .editor-panel .bb-tools input[type=color] { width: 2rem; padding: .15rem; cursor: pointer; }
 .editor-panel .bb-tools select { width: auto; }
+
+#home-actions[hidden] { display: none; }
+#home-actions { margin: .45rem 0 .2rem; gap: .4rem; }
+#home-actions button { padding: .38rem .72rem; }
+#home-actions button[type=submit] { margin-left: auto; }
+#editor-workspace summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: .45rem .2rem;
+  overflow-wrap: anywhere;
+}
+#editor-workspace summary::marker { color: #436490; }
+#editor-workspace summary:hover { color: #1752a1; }
+.editor-section {
+  margin: .7rem 0;
+  padding: .35rem .85rem;
+  border-radius: 1rem;
+  border: 1px solid #ffffff98;
+  background: #ffffff40;
+  min-width: 0;
+}
+.editor-section[open] { padding-bottom: .85rem; }
+#editor .editor-section > fieldset, #editor #homepage-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+#password-settings input:not([type=checkbox]) { width: 100%; }
+@media (max-width: 480px) {
+  #home-actions button { font-size: .85rem; padding-inline: .48rem; }
+  .editor-section { padding-inline: .5rem; }
+}

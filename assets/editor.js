@@ -129,6 +129,8 @@ async function api(path, data, auth = "Bearer " + credential) {
 
 function showLogin() {
   credential = "";
+  resetPasswordForm();
+  byId("home-actions").hidden = true;
   workspace.hidden = true;
   logout.hidden = true;
   login.hidden = false;
@@ -169,7 +171,7 @@ function updateEditorAccess(authenticated) {
 async function run(action, { focus } = {}) {
   if (busy) return;
   busy = true;
-  const fields = [...login.querySelectorAll("input, button"), ...workspace.querySelectorAll("fieldset, .appearance-actions button, #content-views button"), byId("editor-logout")];
+  const fields = [...login.querySelectorAll("input, button"), ...panel.querySelectorAll("#home-actions button"), ...workspace.querySelectorAll("fieldset, .appearance-actions button, #content-views button"), byId("editor-logout")];
   fields.forEach((field) => { field.disabled = true; });
   status.removeAttribute("data-error");
   status.textContent = "处理中…";
@@ -331,6 +333,15 @@ noteScrollSync.addEventListener("click", () => {
   if (enabled) alignPreview();
 });
 
+function bindSummary(row, field, fallback) {
+  const update = () => {
+    row.querySelector("summary").textContent = field.value.trim() || fallback();
+  };
+  field.addEventListener("input", update);
+  update();
+  return update;
+}
+
 function addTrack(track = { title: "", url: "" }) {
   if (trackFields.children.length >= 20) {
     status.textContent = "播放列表最多可添加 20 首曲目。";
@@ -338,6 +349,7 @@ function addTrack(track = { title: "", url: "" }) {
   }
   const row = byId("track-template").content.firstElementChild.cloneNode(true);
   row.querySelector("[data-track-title]").value = track.title;
+  bindSummary(row, row.querySelector("[data-track-title]"), () => "新曲目");
   row.querySelector("[data-track-url]").value = track.url;
   row.querySelector("[data-test-track]").addEventListener("click", () => {
     const url = previewUrl(row.querySelector("[data-track-url]").value.trim());
@@ -655,7 +667,9 @@ function addItem(parent, item = {}) {
   const visibility = row.querySelector("[data-visibility]");
   visibility.value = item.visibility || (item.hidden ? "admin" : "public");
 
+  const updateSummary = bindSummary(row, title, () => catalog.get(select.value)?.title || select.value || "新条目");
   select.onchange = () => {
+    updateSummary();
     const doc = catalog.get(select.value);
     title.required = !select.value;
     title.placeholder = doc?.title || select.value;
@@ -671,6 +685,7 @@ function addModule(block = { items: [] }) {
   const row = createRow(moduleFields, "module");
   const name = row.querySelector("[data-name]");
   name.value = block.title || "";
+  bindSummary(row, name, () => "新模块");
   row.querySelector("[data-auto]").checked = !!block.autoNotes;
   const items = row.querySelector("[data-items]");
   row.querySelector("[data-add]").onclick = () => addItem(items);
@@ -724,6 +739,7 @@ async function loadHomepage() {
   modules.forEach(addModule);
   savedHomepage = readHomepageInputs();
   homeFields.hidden = false;
+  byId("home-actions").hidden = mode !== "homepage" || workspace.hidden;
 }
 
 function itemArticle(item) {
@@ -825,10 +841,13 @@ function openEditor(view = "notes") {
   panel.dataset.mode = mode;
   const style = mode === "style";
   const home = mode === "homepage";
-  byId("editor-title").textContent = style ? "风格自定义" : home ? "编辑主页" : mode === "login" ? "登录" : "编辑笔记";
+  byId("editor-title").textContent = style ? "设置" : home ? "编辑主页" : mode === "login" ? "登录" : "编辑笔记";
   contentViews.hidden = !styleTrigger || (!home && mode !== "notes");
   notesView.setAttribute("aria-pressed", String(mode === "notes"));
   homeView.setAttribute("aria-pressed", String(home));
+  workspace.scrollTop = 0;
+  byId("password-settings").hidden = !style;
+  byId("home-actions").hidden = !home || homeFields.hidden || workspace.hidden;
   appearanceEditor.hidden = !style;
   guestSettings.hidden = !style;
   noteEditor.hidden = mode !== "notes";
@@ -845,7 +864,7 @@ function openEditor(view = "notes") {
       await loadHomepage();
       status.textContent = "";
     }, { focus: homeTitle });
-    else (style ? backgroundColor : standaloneNote ? noteSource : noteSelect).focus();
+    else (style ? byId("password-settings").querySelector("summary") : standaloneNote ? noteSource : noteSelect).focus({ preventScroll: true });
     if (style && supportsMediaLibrary && !mediaLoaded) run(async () => {
       await refreshMedia();
       status.textContent = "";
@@ -964,6 +983,44 @@ byId("guest-form").onsubmit = async event => {
     byId("guest-status").textContent = error.message;
   } finally { submit.disabled = false; }
 };
+const passwordSettings = byId("password-settings");
+
+function resetPasswordForm() {
+  passwordSettings.reset();
+  passwordSettings.querySelectorAll("input:not([type=checkbox])").forEach(field => field.type = "password");
+}
+
+byId("show-passwords").onchange = event => {
+  passwordSettings.querySelectorAll("input:not([type=checkbox])").forEach(field => {
+    field.type = event.target.checked ? "text" : "password";
+  });
+};
+
+workspace.addEventListener("invalid", event => {
+  for (let node = event.target.parentElement; node && node !== workspace; node = node.parentElement) {
+    if (node.tagName === "DETAILS") node.open = true;
+  }
+}, true);
+
+function encodeCredential(value) {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
+}
+
+passwordSettings.onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    const current = byId("current-password").value;
+    const password = byId("new-password").value;
+    if (password !== byId("confirm-password").value) throw new Error("两次输入的新密码不一致。");
+    if (password === current) throw new Error("新密码不能与当前密码相同。");
+    const result = await api("/admin/password", { password }, "Bearer " + encodeCredential(current));
+    if (!result.ok) throw new Error("密码修改未确认，请重新登录检查。");
+    credential = encodeCredential(password);
+    resetPasswordForm();
+    status.textContent = "管理员密码已更新，本页保持登录。";
+  });
+};
+
 guestSettings.onsubmit = event => {
   event.preventDefault();
   run(async () => {
@@ -999,6 +1056,7 @@ notesView.addEventListener("click", () => openEditor("notes"));
 homeView.addEventListener("click", () => openEditor("homepage"));
 byId("close-editor").addEventListener("click", () => panel.close());
 panel.addEventListener("close", () => {
+  resetPasswordForm();
   bringMusicToFront();
   clearAudition();
   const trigger = editorTrigger.hidden ? loginTrigger : mode === "notes" ? noteOpener || editorTrigger :
@@ -1022,8 +1080,7 @@ if (!apiUrl) {
   login.addEventListener("submit", (event) => {
     event.preventDefault();
     if (busy) return;
-    const bytes = new TextEncoder().encode(passwordInput.value);
-    credential = btoa(String.fromCharCode(...bytes));
+    credential = encodeCredential(passwordInput.value);
     passwordInput.value = "";
 
     run(async () => {
@@ -1074,6 +1131,7 @@ if (!apiUrl) {
         if (guestButton) guestButton.hidden = true;
         unlocked = true;
         workspace.hidden = false;
+        byId("home-actions").hidden = mode !== "homepage" || homeFields.hidden;
         logout.hidden = false;
         login.hidden = true;
         updateEditorAccess(true);
@@ -1112,7 +1170,7 @@ if (!apiUrl) {
     savedHomepage = undefined;
     homeFields.hidden = true;
     moduleFields.replaceChildren();
-    homePreview.hidden = true;
+    setPreviewOpen(false);
     homePreview.replaceChildren();
     status.textContent = "已退出编辑。";
     passwordInput.focus();
@@ -1124,7 +1182,15 @@ if (!apiUrl) {
     event.returnValue = "";
   });
 
-  byId("add-module").addEventListener("click", () => addModule());
+  byId("add-module").addEventListener("click", () => {
+    byId("modules-section").open = true;
+    addModule();
+  });
+  function setPreviewOpen(open) {
+    homePreview.hidden = !open;
+    byId("preview-home").textContent = open ? "收起预览" : "预览主页";
+    byId("preview-home").setAttribute("aria-expanded", String(open));
+  }
   async function previewHomepage() {
     const settings = readHomepageInputs();
     const heading = document.createElement("h3");
@@ -1135,7 +1201,7 @@ if (!apiUrl) {
     intro.textContent = settings.intro;
     homePreview.replaceChildren(heading, intro, ...moduleSections(settings.modules, true));
     await renderHomeMarkdown(homePreview);
-    homePreview.hidden = false;
+    setPreviewOpen(true);
   }
   let homePreviewTimer;
   homeEditor.addEventListener("input", () => {
@@ -1146,7 +1212,9 @@ if (!apiUrl) {
     }, 150);
   });
   byId("preview-home").addEventListener("click", () => run(async () => {
+    if (!homePreview.hidden) return setPreviewOpen(false);
     await previewHomepage();
+    workspace.scrollTop = 0;
     status.textContent = "已开启主页实时预览。";
   }));
   homeEditor.addEventListener("submit", (event) => {

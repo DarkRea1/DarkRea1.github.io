@@ -29,7 +29,15 @@ function base64(bytes) {
   return parts.join("");
 }
 
-async function hasPassword(request, password) {
+async function derivePassword(bytes, salt) {
+  const key = await crypto.subtle.importKey("raw", bytes, "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", salt: encoder.encode(salt), iterations: 100000, hash: "SHA-256",
+  }, key, 256);
+  return base64(new Uint8Array(bits));
+}
+
+async function hasPassword(request, password, record) {
   const credential = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9+/=]{1,1024})$/);
   if (!credential) return false;
 
@@ -41,6 +49,11 @@ async function hasPassword(request, password) {
   }
   if (!provided.length) return false;
 
+  if (record) {
+    const key = await derivePassword(provided, record.salt);
+    return mac(key, "admin-login", record.verifier);
+  }
+
   const options = { name: "HMAC", hash: "SHA-256" };
   const [knownKey, providedKey] = await Promise.all([
     crypto.subtle.importKey("raw", encoder.encode(password), options, false, ["verify"]),
@@ -49,6 +62,41 @@ async function hasPassword(request, password) {
   const challenge = encoder.encode("homepage-editor");
   const signature = await crypto.subtle.sign("HMAC", providedKey, challenge);
   return crypto.subtle.verify("HMAC", knownKey, signature, challenge);
+}
+
+// Serialize password checks and rotations against the same stored verifier.
+export class AdminAuth {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const record = await this.ctx.storage.get("credential");
+      if (!await hasPassword(request, this.env.ADMIN_PASSWORD, record)) {
+        return new Response(null, { status: 401 });
+      }
+      if (request.method === "PUT") {
+        const password = await request.text();
+        const salt = crypto.randomUUID();
+        const key = await derivePassword(encoder.encode(password), salt);
+        const verifier = await mac(key, "admin-login");
+        await this.ctx.storage.put("credential", { salt, verifier });
+      }
+      return new Response(null, { status: 204 });
+    });
+  }
+}
+
+async function authenticate(request, env, change) {
+  const auth = request.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) return false;
+  const object = env.ADMIN_AUTH.get(env.ADMIN_AUTH.idFromName("administrator"));
+  const result = await object.fetch("https://internal/admin", {
+    method: change ? "PUT" : "GET", headers: { Authorization: auth }, body: change,
+  });
+  return result.status === 204;
 }
 
 async function github(env, path, { method = "GET", body, query = "" } = {}) {
@@ -412,7 +460,6 @@ async function guestApi(request, env, path, ip) {
   const store = env.GUEST_ACCESS;
   const config = await store.get("challenge", "json");
   if (path === "/guest/settings") {
-    if (!await hasPassword(request, env.ADMIN_PASSWORD)) throw new RequestError(401, "请重新登录。");
     if (request.method === "GET") return { question: config?.question || "", enabled: !!config?.enabled };
     const input = await readJson(request, 4096);
     const question = homepageText(input.question, 200, "题目", input.enabled === true);
@@ -489,10 +536,23 @@ export default {
       const { success } = await env.LOGIN_LIMITER.limit({ key });
       if (!success) return respond({ error: "请求次数过多，请稍后重试。" }, 429);
       const path = new URL(request.url).pathname;
-      if (path.startsWith("/guest/")) return respond(await guestApi(request, env, path, key));
-      if (!await hasPassword(request, env.ADMIN_PASSWORD)) {
+      if (path.startsWith("/guest/") && path !== "/guest/settings") {
+        return respond(await guestApi(request, env, path, key));
+      }
+      if (path === "/admin/password" && request.method === "PUT") {
+        const { password } = await readJson(request, 4096);
+        if (typeof password !== "string" || password.trim().length < 16 || password.length > 240 ||
+            /[\r\n]/.test(password)) throw new RequestError(400, "新密码须为 16 至 240 个字符。");
+        if ("Bearer " + base64(encoder.encode(password)) === request.headers.get("Authorization")) {
+          throw new RequestError(400, "新密码不能与当前密码相同。");
+        }
+        if (!await authenticate(request, env, password)) throw new RequestError(403, "当前密码不正确。");
+        return respond({ ok: true });
+      }
+      if (!await authenticate(request, env)) {
         return respond({ error: "密码不正确。" }, 401);
       }
+      if (path === "/guest/settings") return respond(await guestApi(request, env, path, key));
       return respond(await handle(request, env));
     } catch (error) {
       if (error instanceof RequestError) return respond({ error: error.message }, error.status);

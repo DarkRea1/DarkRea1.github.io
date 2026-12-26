@@ -21,3 +21,11 @@ id = "7284558be993485c88170034ea3f97f8"
 name = "ANSWER_LIMITER"
 namespace_id = "1002"
 simple = { limit = 5, period = 60 }
+
+[[durable_objects.bindings]]
+name = "ADMIN_AUTH"
+class_name = "AdminAuth"
+
+[[migrations]]
+tag = "admin-v1"
+new_sqlite_classes = ["AdminAuth"]
