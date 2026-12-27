@@ -1041,7 +1041,6 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
 .direct-mode :is(.direct-bar,.direct-tools,.direct-note) button:hover { background: #dcecff; }
 .direct-mode .direct-bar button.direct-save { color: white; background: #1263ce; }
 .direct-mode .direct-bar button.direct-save:hover { background: #054da5; }
-.direct-mode .direct-tools button[draggable] { cursor: grab; }
 .direct-tools, .direct-note {
   display: flex;
   gap: .35rem;
@@ -1079,9 +1078,94 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
   .direct-tools button[draggable] { display: none; }
 }
 
-.direct-sort:not(.direct-preview) .home-header,
-.direct-sort:not(.direct-preview) .home-grid > section > :not(:first-child,.direct-title),
 .direct-mode .direct-bar button[hidden] { display: none; }
-.direct-sort:not(.direct-preview) .home-grid > section { padding: .65rem 1rem; }
 .direct-mode .direct-bar button[aria-pressed=true] { background: #cbe2ff; }
 .direct-preview .home-grid a, .direct-preview .home-header a { pointer-events: none; }
+
+/* Cards share a single grid cell. Their margins determine the canvas height. */
+.free-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: start;
+  isolation: isolate;
+}
+.free-board .home-grid { display: contents; }
+.free-board .placed {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: var(--top) 0 0 var(--left);
+  width: var(--width);
+  height: var(--height);
+  justify-self: start;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.free-board .home-grid section:not(.placed) { margin-top: 1rem; }
+.free-board .home-header.placed { padding: clamp(.8rem, 2vw, 1.75rem); }
+.free-board .home-header.placed h1 { font-size: clamp(2rem, 5vw, 4rem); margin-top: .35rem; }
+.free-board .placed:focus-within { z-index: 2; }
+.free-board .placed:is(.home-header,section):hover { z-index: 1; }
+.free-board.laying-out { padding-bottom: 45vh; }
+.free-board.laying-out > .layout-frame {
+  position: relative;
+  z-index: 4;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  overflow: visible;
+  border-radius: var(--glass-radius);
+  outline: 1.5px dashed #2472c9;
+  scroll-margin: 8rem;
+}
+.free-board.laying-out .selected-card { z-index: 3; }
+.free-board.laying-out > .layout-frame.selected {
+  z-index: 5;
+  outline: 2px solid #0866db;
+  box-shadow: 0 0 0 4px #ffffff70;
+}
+.free-board.laying-out .layout-frame.adjusting { cursor: grabbing; }
+.layout-frame button {
+  position: absolute;
+  background: #f2f7ff;
+  border: 1px solid #5d8fc9;
+  color: #154572;
+  box-shadow: 0 2px 8px #00174935;
+  border-radius: 2rem;
+  font-size: .86rem;
+  font-weight: 600;
+  touch-action: none;
+}
+.layout-frame.selected button { background: #0963d2; color: white; border-color: white; }
+.layout-move {
+  cursor: grab;
+  top: -.8rem;
+  left: 1.25rem;
+  padding: .15rem .65rem;
+  max-width: calc(100% - 2rem);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.layout-frame .layout-size {
+  bottom: -.35rem;
+  right: .2rem;
+  cursor: nwse-resize;
+  width: 2.15rem;
+  height: 2.15rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.layout-actions { display: flex; gap: .4rem; align-items: center; }
+.layout-actions:empty { display: none; }
+.layout-actions select { max-width: 9rem; }
+.direct-mode .direct-bar { z-index: 10; }
+.direct-mode .direct-bar button[hidden] { display: none; }
+@media(max-width:700px) {
+  .layout-actions { flex-basis: 100%; }
+  .layout-frame .layout-size { width: 2.5rem; height: 2.5rem; }
+}
+
+.free-board:not(.laying-out) .home-header:has(#inline-edit:not([hidden])) { z-index: 3; }

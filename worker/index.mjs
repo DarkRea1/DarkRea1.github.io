@@ -359,11 +359,27 @@ function visibilityOf(item) {
   return level;
 }
 
+function validateLayout(value) {
+  const result = {};
+  for (const device of ["desktop", "mobile"]) {
+    if (!value?.[device]) continue;
+    const { x, y, w, h } = value[device];
+    // Horizontal units are hundredths of the available width in percent.
+    if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || y > 100000 ||
+        w < 1000 || x + w > 10000 || h < 96 || h > 8000) {
+      throw new RequestError(400, "区块尺寸或位置超出范围，请调整布局。");
+    }
+    result[device] = { x, y, w, h };
+  }
+  return result;
+}
+
 function validateHomepage(settings, origin) {
   if (!Array.isArray(settings?.modules) || settings.modules.length > 24) {
     throw new RequestError(400, "请刷新页面，主页最多可添加 24 个模块。");
   }
   return {
+    layout: validateLayout(settings.layout),
     title: homepageText(settings.title, 80, "主页名称", true),
     intro: homepageText(settings.intro, 240, "个人简介"),
     githubUrl: homepageLink(settings.githubUrl, origin, "GitHub 链接"),
@@ -374,6 +390,7 @@ function validateHomepage(settings, origin) {
       return {
         title: homepageText(block.title, 80, "模块名称", true),
         autoNotes: block.autoNotes === true,
+        layout: validateLayout(block.layout),
         wide: block.wide === true,
         items: block.items.map((item) => {
           const note = item?.note ?? "";
@@ -496,11 +513,11 @@ async function guestApi(request, env, path, ip) {
   const match = request.headers.get("Authorization")?.match(/^Guest (\d{13})\.([A-Za-z0-9+/]{43}=)$/);
   if (request.method !== "GET" || !match || Number(match[1]) <= Date.now() ||
       !await mac(config.secret, match[1], match[2])) throw new RequestError(401, "访客权限已过期，请重新答题。");
-  const { modules } = JSON.parse((await readFile(env, homepagePath)).content);
+  const { modules, layout } = JSON.parse((await readFile(env, homepagePath)).content);
   const admins = new Set(modules.flatMap(b => b.items.filter(i => visibilityOf(i) === "admin").map(i => i.note)).filter(Boolean));
   if (path === "/guest/homepage") {
-    return { modules: modules.map(b => ({
-      title: b.title, autoNotes: b.autoNotes, wide: b.wide === true,
+    return { layout, modules: modules.map(b => ({
+      layout: b.layout, title: b.title, autoNotes: b.autoNotes, wide: b.wide === true,
       items: b.items.filter(i => visibilityOf(i) !== "admin" && !admins.has(i.note)),
     })).filter(b => b.items.length || b.autoNotes) };
   }

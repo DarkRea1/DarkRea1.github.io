@@ -710,6 +710,7 @@ function addModule(block = { items: [] }) {
   name.value = block.title || "";
   bindSummary(row, name, () => "新模块");
   row.querySelector("[data-auto]").checked = !!block.autoNotes;
+  row.dataset.layout = JSON.stringify(block.layout || {});
   row.querySelector("[data-wide]").checked = !!block.wide;
   const items = row.querySelector("[data-items]");
   row.querySelector("[data-add]").onclick = () => addItem(items);
@@ -719,12 +720,14 @@ function addModule(block = { items: [] }) {
 
 function readHomepageInputs() {
   return {
+    layout: JSON.parse(homeFields.dataset.layout || "{}"),
     title: homeTitle.value.trim(),
     intro: homeIntro.value.trim(),
     githubUrl: homeGithub.value.trim(),
     modules: Array.from(moduleFields.children, block => ({
       title: block.querySelector("[data-name]").value.trim(),
       autoNotes: block.querySelector("[data-auto]").checked,
+      layout: JSON.parse(block.dataset.layout || "{}"),
       wide: block.querySelector("[data-wide]").checked,
       items: Array.from(block.querySelector("[data-items]").children, row => {
         const note = row.querySelector("[data-note]").value;
@@ -760,6 +763,7 @@ async function loadHomepage() {
 }
 
 function fillHomepage(settings) {
+  homeFields.dataset.layout = JSON.stringify(settings.layout || {});
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
   homeGithub.value = settings.githubUrl;
@@ -801,7 +805,7 @@ function itemArticle(item) {
   return article;
 }
 
-function renderHomepage(settings) {
+function renderHomepage(settings, includeEmpty = false) {
   byId("profile-title").textContent = settings.title;
   const intro = byId("profile-intro");
   intro.textContent = settings.intro;
@@ -813,10 +817,10 @@ function renderHomepage(settings) {
   document.title = `个人主页 · ${settings.title}`;
 
   renderHomeMarkdown(intro.parentElement).catch(() => {});
-  renderModules(settings.modules, true);
+  renderModules(settings.modules, true, false, settings.layout, includeEmpty);
 }
 
-function moduleSections(modules, authenticated, guest = false) {
+function moduleSections(modules, authenticated, guest = false, includeEmpty = false) {
   const permissions = new Map();
   for (const block of modules) for (const item of block.items) {
     if (item.note && permissions.get(item.note) !== "admin" && item.hidden) {
@@ -827,6 +831,7 @@ function moduleSections(modules, authenticated, guest = false) {
   for (const block of modules) {
     const section = document.createElement("section");
     const heading = document.createElement("h2");
+    section.dataset.layout = JSON.stringify(block.layout || {});
     section.classList.toggle("wide", !!block.wide);
     heading.textContent = block.title;
     section.append(heading);
@@ -849,14 +854,35 @@ function moduleSections(modules, authenticated, guest = false) {
         description: item.description || doc?.description || "",
       }));
     }
-    if (section.childElementCount > 1) sections.push(section);
+    if (includeEmpty || section.childElementCount > 1) sections.push(section);
   }
   return sections;
 }
 
-function renderModules(modules, authenticated, guest = false) {
+function layoutBoard() {
+  const board = document.querySelector(".home-board");
+  if (!board) return;
+  const device = window.matchMedia?.("(max-width: 700px)").matches ? "mobile" : "desktop";
+  let placed = false;
+  for (const card of board.querySelectorAll(".home-header, .home-grid > section")) {
+    let box;
+    try { box = JSON.parse(card.dataset.layout || "{}")?.[device]; } catch {}
+    card.classList.toggle("placed", !!box);
+    if (!box) continue;
+    placed = true;
+    card.style.setProperty("--left", box.x / 100 + "%");
+    card.style.setProperty("--top", box.y + "px");
+    card.style.setProperty("--width", box.w / 100 + "%");
+    card.style.setProperty("--height", box.h + "px");
+  }
+  board.classList.toggle("free-board", placed);
+}
+
+function renderModules(modules, authenticated, guest = false, layout = savedHomepage?.layout, includeEmpty = false) {
   const grid = document.querySelector(".home-grid");
-  grid.replaceChildren(...moduleSections(modules, authenticated, guest));
+  document.querySelector(".home-header").dataset.layout = JSON.stringify(layout || {});
+  grid.replaceChildren(...moduleSections(modules, authenticated, guest, includeEmpty));
+  layoutBoard();
   renderHomeMarkdown(grid).catch(() => {});
 }
 
@@ -962,9 +988,9 @@ async function enterGuest(session) {
   guestSession = session;
   try {
     if (styleTrigger) {
-      const { modules } = await guestRead("/homepage");
+      const { modules, layout } = await guestRead("/homepage");
       if (guestSession !== session || unlocked) return;
-      renderModules(modules, false, true);
+      renderModules(modules, false, true, layout);
     } else {
       const { content } = await guestRead("/notes/" + standaloneNote);
       if (guestSession !== session || unlocked) return;
@@ -1558,5 +1584,11 @@ else if (requestedNote || location.hash === "#editor") {
   if (slug) openNoteEditor(slug);
   else openEditor("notes");
 }
-if (styleTrigger) renderPublishedHomepageMarkdown();
+if (styleTrigger) {
+  layoutBoard();
+  window.matchMedia?.("(max-width: 700px)").addEventListener("change", () => {
+    if (!document.body.classList.contains("direct-mode") || document.body.classList.contains("direct-preview")) layoutBoard();
+  });
+  renderPublishedHomepageMarkdown();
+}
 else applyBBCode(document.querySelector("article.markdown:not(#hidden-note-body)"));

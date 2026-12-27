@@ -4,7 +4,8 @@ title: 个人主页
 ---
 {% assign homepage = site.data.homepage %}
 <button id="open-login" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="登录" data-editor-locked></button>
-<header class="home-header">
+<div class="home-board">
+<header class="home-header" data-layout="{{ homepage.layout | jsonify | escape }}">
   <div class="home-tools">
     <button id="open-guest" type="button" hidden>访客答题</button>
     <button type="button" id="inline-edit" data-editor-unlocked hidden>页内编辑</button>
@@ -51,13 +52,14 @@ title: 个人主页
     {% endcapture %}
     {% assign visible = entries | strip %}
     {% if visible != "" %}
-    <section{% if block.wide %} class="wide"{% endif %}>
+    <section data-layout="{{ block.layout | jsonify | escape }}"{% if block.wide %} class="wide"{% endif %}>
       <h2>{{ block.title | escape }}</h2>
       {{ entries }}
     </section>
     {% endif %}
   {% endfor %}
 </main>
+</div>
 <aside id="music" class="music-drawer" aria-label="音乐播放器">
   <button id="music-toggle" class="music-toggle" type="button" aria-expanded="false" aria-controls="music-panel" aria-label="音乐播放器" title="音乐播放器（可拖动）">♫</button>
   <section id="music-panel" class="music-panel" hidden>

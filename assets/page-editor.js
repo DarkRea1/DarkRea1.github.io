@@ -1,3 +1,5 @@
+import { startLayout } from "./free-layout.js";
+
 function element(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -47,38 +49,58 @@ export function editPage(draft, catalog, {render, publish, finish}) {
   const original = JSON.stringify(draft);
   const dirty = () => original !== JSON.stringify(draft);
   const header = document.querySelector(".home-header");
+  const board = header.parentElement;
   const grid = document.querySelector(".home-grid");
   const profile = element("div", "direct-profile");
   const bar = element("div", "direct-bar");
   const message = element("span", "direct-status");
   message.setAttribute("role", "status");
-  let preview = false, dragging = null;
-  const arrange = button("排列", () => {
-    const compact = document.body.classList.toggle("direct-sort");
-    arrange.setAttribute("aria-pressed", String(compact));
-    arrange.textContent = compact ? "结束排列" : "排列";
-    window.scrollTo(0,0);
-  }, "排列模块");
-  arrange.setAttribute("aria-pressed","false");
+  let preview = false, endLayout;
+  const actions = element("div", "layout-actions");
+  const arrange = button("自由布局", () => {
+    if (endLayout) {
+      stopLayout();
+      draw();
+    } else {
+      document.body.classList.add("direct-preview");
+      arrange.textContent = "编辑内容";
+      arrange.setAttribute("aria-label", "编辑内容");
+      add.hidden = true;
+      endLayout = startLayout(board, draft, render, message, actions);
+    }
+  });
+  function stopLayout() {
+    endLayout?.();
+    endLayout = null;
+    arrange.textContent = "自由布局";
+    arrange.setAttribute("aria-label", "自由布局");
+    document.body.classList.remove("direct-preview");
+    add.hidden = false;
+  }
+  let returnToLayout = false;
   const previewButton = button("预览", () => {
+    if (!preview) returnToLayout = !!endLayout;
+    stopLayout();
     preview = !preview;
     document.body.classList.toggle("direct-preview", preview);
     previewButton.textContent = preview ? "继续编辑" : "预览";
     previewButton.setAttribute("aria-label", previewButton.textContent);
     arrange.hidden = preview;
     if (preview) render(draft);
+    else if (returnToLayout) arrange.click();
     else draw();
   });
   function close(action) {
-    document.body.classList.remove("direct-mode", "direct-preview", "direct-sort");
-    header.inert = grid.inert = false;
+    stopLayout();
+    document.body.classList.remove("direct-mode", "direct-preview");
+    board.inert = false;
     bar.remove();
     profile.remove();
     finish(action);
   }
   const save = button("保存并发布", async () => {
     const settings = JSON.parse(JSON.stringify(draft), (_, value) => typeof value === "string" ? value.trim() : value);
-    bar.inert = header.inert = grid.inert = true;
+    bar.inert = board.inert = true;
     message.textContent = "正在保存…";
     try {
       await publish(settings);
@@ -92,7 +114,7 @@ export function editPage(draft, catalog, {render, publish, finish}) {
       if (error.status === 401) close("login");
       else message.textContent = error.message || "保存失败，请重试。";
     } finally {
-      bar.inert = header.inert = grid.inert = false;
+      bar.inert = board.inert = false;
     }
   });
   save.className = "direct-save";
@@ -103,12 +125,12 @@ export function editPage(draft, catalog, {render, publish, finish}) {
     grid.lastElementChild.querySelector("input").focus();
   });
   add.className = "direct-add";
-  bar.append(message, add, arrange, previewButton, button("表单编辑", () => close("form")),
+  bar.append(message, actions, add, arrange, previewButton, button("表单编辑", () => close("form")),
     button("取消", () => {
       if (!dirty() || confirm("丢弃本次页内编辑的修改？")) close("cancel");
     }), save);
   document.body.classList.add("direct-mode");
-  header.before(bar);
+  board.before(bar);
   profile.append(field(draft,"title","主页名称",80), field(draft,"intro","个人简介 · Markdown / BBCode",240,true),
     field(draft,"githubUrl","GitHub 链接",2048));
   header.append(profile);
@@ -139,8 +161,9 @@ export function editPage(draft, catalog, {render, publish, finish}) {
   }
 
   function draw() {
-    dragging = null;
-    message.textContent = "拖动模块换位，点击文字修改";
+    board.classList.remove("free-board");
+    header.classList.remove("placed");
+    message.textContent = "点击文字修改 · 选择自由布局调整位置和大小";
     grid.replaceChildren();
     draft.modules.forEach((block,index) => {
       const section = element("section",block.wide ? "wide" : "");
@@ -150,30 +173,7 @@ export function editPage(draft, catalog, {render, publish, finish}) {
         draw();
         grid.children[draft.modules.indexOf(block)].scrollIntoView({block:"nearest"});
       };
-      const grip = button("⠿ 拖动",()=>{},"拖动调整模块位置");
-      grip.draggable = true;
-      grip.ondragstart = event => {
-        dragging = index;
-        event.dataTransfer.setData("text/plain", String(index));
-        event.dataTransfer.effectAllowed = "move";
-      };
-      grip.ondragend = () => { dragging = null; grid.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target")); };
-      section.ondragover = event => {
-        if (dragging === null) return;
-        event.preventDefault();
-        section.classList.add("drop-target");
-      };
-      section.ondragleave = event => {
-        if (!section.contains(event.relatedTarget)) section.classList.remove("drop-target");
-      };
-      section.ondrop = event => {
-        if (dragging === null) return;
-        event.preventDefault();
-        move(draft.modules,dragging,index);
-        draw();
-      };
-      tools.append(grip,button("←",()=>shift(index-1),"模块前移"),button("→",()=>shift(index+1),"模块后移"),
-        check(block,"wide","整行",()=>section.classList.toggle("wide",block.wide)),
+      tools.append(button("←",()=>shift(index-1),"模块前移"),button("→",()=>shift(index+1),"模块后移"),
         button("移除",()=>{
           if (confirm("移除模块及其条目？笔记文件会保留。")) {
             draft.modules.splice(index,1);
