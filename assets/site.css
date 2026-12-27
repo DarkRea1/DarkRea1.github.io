@@ -968,3 +968,26 @@ html:has(.editor-panel[open]) {
   #home-actions button { font-size: .85rem; padding-inline: .48rem; }
   .editor-section { padding-inline: .5rem; }
 }
+
+#live-wallpaper {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+#wallpaper-select { width: 100%; }
+#wallpaper-options[hidden] { display: none; }
+@media print { #live-wallpaper { display: none; } }
+
+#editor:not(.wallpaper-view) #wallpaper-return,
+#editor.wallpaper-view > :not(#wallpaper-return) { display: none; }
+body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: hidden; }
+#editor.wallpaper-view {
+  margin: auto auto 2rem;
+  width: fit-content;
+  padding: .35rem;
+  border-radius: 2rem;
+}
+#editor.wallpaper-view::backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }

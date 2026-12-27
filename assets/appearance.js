@@ -1,3 +1,4 @@
+import { setWallpaper } from "./wallpaper.js";
 const colorPattern = /^#[a-f0-9]{6}$/i;
 let playlist = [];
 let shuffleOrder = [];
@@ -78,6 +79,7 @@ export function applyAppearance(settings, resolveMedia = mediaUrl, randomStart =
   document.documentElement.style.setProperty("--site-background-fit",
     settings.backgroundFit === "contain" ? "contain" : "cover");
   applyGlassTransparency(settings.glassTransparency);
+  setWallpaper(settings, resolveMedia);
 
   if (!audio) return;
   const current = playlist[select.selectedIndex]?.url;

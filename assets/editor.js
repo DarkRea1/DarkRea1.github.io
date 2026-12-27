@@ -1,3 +1,4 @@
+import { importWallpaper, setWallpaper } from "./wallpaper.js";
 import { applyBBCode } from "./bbcode.js";
 import { appearanceReady, applyAppearance, applyGlassTransparency, bringMusicToFront, glassTransparency, mediaUrl } from "./appearance.js";
 import { frontMatter, markdownContinuation, noteHomeVisibility, setNoteHomeVisibility } from "./markdown-editing.js";
@@ -46,6 +47,10 @@ const backgroundList = byId("background-list");
 const backgroundFit = byId("background-fit");
 const glassSlider = byId("glass-transparency");
 const glassValue = byId("glass-value");
+const wallpaper = byId("wallpaper-select");
+const motion = byId("wallpaper-motion");
+const dust = byId("wallpaper-dust");
+const follow = byId("wallpaper-follow");
 const repoImage = byId("repo-image");
 const repoAudio = byId("repo-audio");
 const mediaAvailability = byId("media-availability");
@@ -406,6 +411,9 @@ async function refreshMedia() {
   const media = await api("/media");
   repoImage.replaceChildren(new Option("选择图片", ""));
   repoAudio.replaceChildren(new Option("选择音频", ""));
+  for (const item of media.wallpaper || []) {
+    if (/^\/assets\/wallpapers\/[a-z0-9-]+\.rig$/.test(item.url)) addMediaOption(wallpaper, item);
+  }
   media.image.forEach((item) => addMediaOption(repoImage, item));
   media.audio.forEach((item) => addMediaOption(repoAudio, item));
   repoImage.value = backgroundImage.value;
@@ -509,6 +517,10 @@ function uploadFiles(input, kind, maximumMiB) {
 
 function readAppearanceInputs() {
   return {
+    wallpaper: wallpaper.value,
+    motion: Number(motion.value),
+    dust: dust.checked,
+    follow: follow.checked,
     backgroundColor: backgroundColor.value,
     backgroundImage: backgroundImage.value.trim(),
     backgroundImages: [...backgroundImages],
@@ -546,7 +558,18 @@ function showBackgroundPreview() {
   }
 }
 
+function updateWallpaperControls() {
+  byId("wallpaper-options").hidden = !wallpaper.value;
+  byId("motion-value").textContent = motion.value + "%";
+}
+
 function showAppearanceInputs(settings) {
+  if (settings.wallpaper) addMediaOption(wallpaper, { url: settings.wallpaper, name: settings.wallpaper.split("/").pop() });
+  wallpaper.value = settings.wallpaper || "";
+  motion.value = settings.motion ?? 100;
+  dust.checked = settings.dust !== false;
+  follow.checked = settings.follow !== false;
+  updateWallpaperControls();
   backgroundColor.value = settings.backgroundColor;
   backgroundImage.value = settings.backgroundImage;
   backgroundImages = [...settings.backgroundImages];
@@ -1099,6 +1122,10 @@ if (!apiUrl) {
         if (!unlocked && styleTrigger) {
           const appearance = await api("/appearance");
           savedAppearance = {
+            wallpaper: appearance.settings.wallpaper || "",
+            motion: appearance.settings.motion ?? 100,
+            dust: appearance.settings.dust !== false,
+            follow: appearance.settings.follow !== false,
             backgroundColor: appearance.settings.backgroundColor,
             backgroundImage: appearance.settings.backgroundImage,
             backgroundImages: Array.isArray(appearance.settings.backgroundImages) ? appearance.settings.backgroundImages : [],
@@ -1358,6 +1385,52 @@ if (!apiUrl) {
   });
 
   byId("add-track").addEventListener("click", () => addTrack());
+  motion.addEventListener("input", updateWallpaperControls);
+  wallpaper.addEventListener("change", updateWallpaperControls);
+  document.addEventListener("wallpaper-error", () => {
+    status.textContent = "动态背景加载失败，已使用静态背景。";
+  });
+  const exitPreview = () => {
+    if (!panel.classList.contains("wallpaper-view")) return;
+    panel.classList.remove("wallpaper-view");
+    byId("wallpaper-preview").focus();
+  };
+  byId("wallpaper-preview").onclick = async () => {
+    await appearanceReady;
+    if (!panel.open || !wallpaper.value) return;
+    setWallpaper(readAppearanceInputs(), previewUrl);
+    panel.classList.add("wallpaper-view");
+    byId("wallpaper-return").focus();
+    status.textContent = "正在预览动态背景，尚未发布。";
+  };
+  byId("wallpaper-return").onclick = exitPreview;
+  panel.addEventListener("cancel", event => {
+    if (panel.classList.contains("wallpaper-view")) {
+      event.preventDefault();
+      exitPreview();
+    }
+  });
+  panel.addEventListener("close", exitPreview);
+  document.addEventListener("wallpaper-error", exitPreview);
+  byId("wallpaper-file").onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    run(async () => {
+      if (file.size > 12 * 1024 * 1024) throw new Error("动态壁纸最大 12 MiB。");
+      const blob = importWallpaper(await file.text());
+      const name = file.name.replace(/\.html?$/i, "") + ".rig";
+      status.textContent = "正在上传动画数据…";
+      const result = await api("/media/wallpaper?name=" + encodeURIComponent(name), blob);
+      const previous = localMedia.get(result.url);
+      if (previous) URL.revokeObjectURL(previous);
+      localMedia.set(result.url, URL.createObjectURL(blob));
+      addMediaOption(wallpaper, result);
+      wallpaper.value = result.url;
+      updateWallpaperControls();
+      status.textContent = "壁纸已上传。预览后点击「保存背景和音乐」发布。";
+    });
+  };
   repoImage.addEventListener("change", () => {
     if (!repoImage.value) return;
     backgroundImage.value = repoImage.value;

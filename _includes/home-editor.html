@@ -1,4 +1,5 @@
 <dialog id="editor" class="editor-panel" aria-labelledby="editor-title" data-api-url="{{ site.editor_api_url | escape }}" data-home-url="{{ '/' | relative_url }}">
+  <button type="button" id="wallpaper-return">返回设置</button>
   <div class="editor-heading">
     <div class="editor-heading-row">
       <h2 id="editor-title">管理主页</h2>
@@ -124,6 +125,26 @@
       <details class="editor-section" open>
         <summary>背景</summary>
         <fieldset>
+        <label for="wallpaper-select">背景模式</label>
+        <select id="wallpaper-select">
+          <option value="">静态图片 / 随机背景</option>
+          <option value="/assets/wallpapers/shanfeng.rig">动态 · 洋灰 · 山风</option>
+        </select>
+        <div id="wallpaper-options" hidden>
+          <label for="wallpaper-motion">动作强度 <output id="motion-value">100%</output></label>
+          <input type="range" id="wallpaper-motion" min="0" max="150" step="5" value="100">
+          <div class="editor-row">
+            <label class="markdown-smart-toggle"><input type="checkbox" id="wallpaper-dust" checked> 飘尘</label>
+            <label class="markdown-smart-toggle"><input type="checkbox" id="wallpaper-follow" checked> 鼠标跟随</label>
+            <button id="wallpaper-preview" type="button">预览动态背景</button>
+          </div>
+          <p class="editor-help">动态背景铺满屏幕，加载期间沿用下方图片。系统开启减少动态效果时显示静帧。</p>
+        </div>
+        <details class="media-library">
+          <summary>导入动态壁纸</summary>
+          <p class="editor-help">支持与「洋灰 · 山风」同格式的单文件 HTML，最大 12 MiB。选择后将动画和内嵌 PNG 上传至公开仓库，不执行或上传脚本。</p>
+          <input id="wallpaper-file" aria-label="导入动态壁纸" type="file" accept=".html,.htm">
+        </details>
         <div id="glass-settings" hidden>
           <label for="glass-transparency">液态玻璃透明度 <output id="glass-value" for="glass-transparency">22%</output></label>
           <input id="glass-transparency" type="range" min="0" max="70" value="22">

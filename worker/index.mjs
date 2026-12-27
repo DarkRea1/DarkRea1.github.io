@@ -8,6 +8,7 @@ const appearancePath = "assets/site-appearance.json";
 const homepagePath = "_data/homepage.json";
 const maxNoteSize = 256 * 1024;
 const mediaTypes = {
+  wallpaper: { folder: "wallpapers", limit: 12 * 1024 * 1024, extensions: /^rig$/i },
   image: { folder: "backgrounds", limit: 8 * 1024 * 1024, extensions: /^(avif|gif|jpe?g|png|webp)$/i },
   audio: { folder: "music", limit: 16 * 1024 * 1024, extensions: /^(flac|m4a|mp3|ogg|opus|wav)$/i },
 };
@@ -220,7 +221,7 @@ async function listMedia(env) {
   const { tree, truncated } = await github(env, `git/trees/${encodeURIComponent(env.GITHUB_BRANCH)}`, {
     query: "?recursive=1",
   });
-  const media = { image: [], audio: [], truncated };
+  const media = { wallpaper: [], image: [], audio: [], truncated };
   for (const entry of tree) {
     const components = entry.path.split("/");
     const published = components.length === 1 || ["assets", "images", "music", "audio"].includes(components[0]);
@@ -261,7 +262,11 @@ async function uploadMedia(request, env, kind, name) {
     throw new RequestError(400, "请选择受支持的图片或音频文件。");
   }
   const bytes = await readBytes(request, config.limit);
-  if (!hasMediaSignature(bytes, extension)) {
+  if (kind === "wallpaper") {
+    if (!decoder.decode(bytes.subarray(0, 8)).startsWith('{"rig":{')) {
+      throw new RequestError(422, "壁纸数据无效。");
+    }
+  } else if (!hasMediaSignature(bytes, extension)) {
     throw new RequestError(422, "文件内容与图片或音频格式不符。");
   }
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -307,6 +312,10 @@ function validateAppearance(settings, origin) {
     throw new RequestError(400, "随机背景最多可添加 30 张图片。");
   }
   return {
+    wallpaper: typeof settings.wallpaper === "string" && /^\/assets\/wallpapers\/[a-z0-9-]+\.rig$/.test(settings.wallpaper) ? settings.wallpaper : "",
+    motion: Number.isInteger(settings.motion) && settings.motion >= 0 && settings.motion <= 150 ? settings.motion : 100,
+    dust: settings.dust !== false,
+    follow: settings.follow !== false,
     backgroundColor: settings.backgroundColor,
     backgroundImage: validateMediaUrl(settings.backgroundImage, origin, true),
     backgroundImages: [...new Set(backgroundImages.map((url) => validateMediaUrl(url, origin)))],
@@ -387,7 +396,7 @@ function validateHomepage(settings, origin) {
 async function handle(request, env) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === "/media" && request.method === "GET") return listMedia(env);
-  const mediaUpload = pathname.match(/^\/media\/(image|audio)$/);
+  const mediaUpload = pathname.match(/^\/media\/(image|audio|wallpaper)$/);
   if (mediaUpload && request.method === "PUT") {
     return uploadMedia(request, env, mediaUpload[1], searchParams.get("name"));
   }
