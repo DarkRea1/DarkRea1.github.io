@@ -1,4 +1,8 @@
 {
+  "wallpaper": "/assets/wallpapers/shanfeng.rig",
+  "motion": 100,
+  "dust": true,
+  "follow": true,
   "backgroundColor": "#7185d1",
   "backgroundImage": "/assets/backgrounds/135729843-p0-scale-5c9ec5cb6819a6838fc69a37.png",
   "backgroundImages": [],
@@ -28,6 +32,26 @@
     {
       "title": "诗心 - キミにもらったもの（Piano Ver.）",
       "url": "/assets/music/piano-ver-afbb06c20f91f9ad285c9e6b.mp3"
+    },
+    {
+      "title": "诗心 - キラキラだとか夢だとか ～Sing Girls～ (Piano Ver.)",
+      "url": "/assets/music/sing-girls-piano-ver-18b2905f66332ae61f74f4a5.mp3"
+    },
+    {
+      "title": "诗心 - 八月のif (Piano Ver.)",
+      "url": "/assets/music/if-piano-ver-535de1cd34c595134fc946f9.mp3"
+    },
+    {
+      "title": "诗心 - 切ないSandglass (Piano Ver.)",
+      "url": "/assets/music/sandglass-piano-ver-96a0bd2549a62d6073453a9b.mp3"
+    },
+    {
+      "title": "诗心 - 星の約束 (Piano Ver.)",
+      "url": "/assets/music/piano-ver-3fd4d3cb76dcd5ca51989449.mp3"
+    },
+    {
+      "title": "诗心 - 走り始めたばかりのキミに (Piano Ver.)",
+      "url": "/assets/music/piano-ver-a8c472e4daf30a6752dd2280.mp3"
     }
   ]
 }
