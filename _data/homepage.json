@@ -37,6 +37,13 @@
       "title": "笔记",
       "autoNotes": true,
       "items": []
+    },
+    {
+      "title": "访问统计",
+      "type": "stats",
+      "wide": true,
+      "autoNotes": false,
+      "items": []
     }
   ]
 }

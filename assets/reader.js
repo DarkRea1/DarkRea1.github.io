@@ -1,3 +1,4 @@
+import { refreshTraffic } from "./traffic.js";
 import { applyBBCode } from "./bbcode.js";
 import { openNoteEditor, readHiddenNote } from "./editor.js";
 import { bringMusicToFront } from "./appearance.js";
@@ -82,6 +83,7 @@ async function openNote(link) {
     if (!article) throw new Error();
     frame.srcdoc = articleDocument(article, link.href);
     frame.hidden = false;
+    refreshTraffic(true);
     status.hidden = true;
   } catch {
     if (controller.signal.aborted || pending !== controller || !reader.open) return;

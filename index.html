@@ -27,6 +27,7 @@ title: 个人主页
 <main class="home-grid">
   {% for block in homepage.modules %}
     {% capture entries %}
+      {% if block.type == "stats" %}<traffic-card>正在加载统计…</traffic-card>{% endif %}
       {% assign linked = "|" %}
       {% for item in block.items %}
         {% assign doc = nil %}

@@ -1,3 +1,4 @@
+import "./traffic.js";
 import { importWallpaper, setWallpaper } from "./wallpaper.js";
 import { applyBBCode } from "./bbcode.js";
 import { appearanceReady, applyAppearance, applyGlassTransparency, bringMusicToFront, glassTransparency, mediaUrl } from "./appearance.js";
@@ -711,6 +712,7 @@ function addModule(block = { items: [] }) {
   bindSummary(row, name, () => "新模块");
   row.querySelector("[data-auto]").checked = !!block.autoNotes;
   row.dataset.layout = JSON.stringify(block.layout || {});
+  row.querySelector("[data-stats]").checked = block.type === "stats";
   row.querySelector("[data-wide]").checked = !!block.wide;
   const items = row.querySelector("[data-items]");
   row.querySelector("[data-add]").onclick = () => addItem(items);
@@ -728,6 +730,7 @@ function readHomepageInputs() {
       title: block.querySelector("[data-name]").value.trim(),
       autoNotes: block.querySelector("[data-auto]").checked,
       layout: JSON.parse(block.dataset.layout || "{}"),
+      ...(block.querySelector("[data-stats]").checked ? { type: "stats" } : {}),
       wide: block.querySelector("[data-wide]").checked,
       items: Array.from(block.querySelector("[data-items]").children, row => {
         const note = row.querySelector("[data-note]").value;
@@ -835,6 +838,11 @@ function moduleSections(modules, authenticated, guest = false, includeEmpty = fa
     section.classList.toggle("wide", !!block.wide);
     heading.textContent = block.title;
     section.append(heading);
+    if (block.type === "stats") {
+      const stats = document.createElement("traffic-card");
+      if (authenticated && unlocked) stats.adminApi = path => api(path);
+      section.append(stats);
+    }
     const items = [...block.items];
     if (block.autoNotes) {
       const linked = new Set(items.map(item => item.note));

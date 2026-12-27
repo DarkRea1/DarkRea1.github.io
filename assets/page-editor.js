@@ -181,6 +181,7 @@ export function editPage(draft, catalog, {render, publish, finish}) {
           }
         },"移除模块"));
       section.append(tools,field(block,"title","模块名称",80));
+      if (block.type === "stats") section.append(element("small","","自动统计全站访问 · 北京时间每日零点切换"));
       block.items.forEach((item,i)=>section.append(entry(block,item,i)));
       const addItem = note => {
         if (block.items.length >= 100) return alert("每个模块最多 100 个手动条目。");

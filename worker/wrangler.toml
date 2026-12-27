@@ -29,3 +29,16 @@ class_name = "AdminAuth"
 [[migrations]]
 tag = "admin-v1"
 new_sqlite_classes = ["AdminAuth"]
+
+[[durable_objects.bindings]]
+name = "TRAFFIC"
+class_name = "Traffic"
+
+[[migrations]]
+tag = "traffic-v1"
+new_sqlite_classes = ["Traffic"]
+
+[[ratelimits]]
+name = "TRAFFIC_LIMITER"
+namespace_id = "1003"
+simple = { limit = 60, period = 60 }

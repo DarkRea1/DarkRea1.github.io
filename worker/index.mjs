@@ -1,3 +1,4 @@
+export { Traffic } from "./traffic.mjs";
 import { noteHomeVisibility } from "../assets/markdown-editing.js";
 
 const encoder = new TextEncoder();
@@ -390,6 +391,7 @@ function validateHomepage(settings, origin) {
       return {
         title: homepageText(block.title, 80, "模块名称", true),
         autoNotes: block.autoNotes === true,
+        ...(block.type === "stats" ? {type:"stats"} : {}),
         layout: validateLayout(block.layout),
         wide: block.wide === true,
         items: block.items.map((item) => {
@@ -517,9 +519,9 @@ async function guestApi(request, env, path, ip) {
   const admins = new Set(modules.flatMap(b => b.items.filter(i => visibilityOf(i) === "admin").map(i => i.note)).filter(Boolean));
   if (path === "/guest/homepage") {
     return { layout, modules: modules.map(b => ({
-      layout: b.layout, title: b.title, autoNotes: b.autoNotes, wide: b.wide === true,
+      type: b.type, layout: b.layout, title: b.title, autoNotes: b.autoNotes, wide: b.wide === true,
       items: b.items.filter(i => visibilityOf(i) !== "admin" && !admins.has(i.note)),
-    })).filter(b => b.items.length || b.autoNotes) };
+    })).filter(b => b.items.length || b.autoNotes || b.type === "stats") };
   }
   const slug = path.match(/^\/guest\/notes\/([a-z0-9-]+)$/)?.[1];
   const denied = new RequestError(403, "此内容不在访客范围内。");
@@ -543,7 +545,7 @@ export default {
     }
     headers["Access-Control-Allow-Origin"] = env.SITE_ORIGIN;
     if (request.method === "OPTIONS") {
-      headers["Access-Control-Allow-Methods"] = "GET, PUT, OPTIONS";
+      headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS";
       headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
       return new Response(null, { status: 204, headers });
     }
@@ -560,9 +562,21 @@ export default {
     }
     try {
       const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+      const url = new URL(request.url);
+      const path = url.pathname;
+      const traffic = () => env.TRAFFIC.get(env.TRAFFIC.idFromName("site"));
+      if ((path === "/visit" && request.method === "POST") || (path === "/stats" && request.method === "GET")) {
+        if (!(await env.TRAFFIC_LIMITER.limit({key})).success) return respond({error:"请稍后刷新。"},429);
+        if (path === "/stats") return respond(await (await traffic().fetch("https://internal/stats")).json());
+        const { visitor } = await readJson(request, 256);
+        if (typeof visitor !== "string" || (visitor && !/^[a-f0-9-]{36}$/i.test(visitor))) return respond({error:"无效的访客标识。"},400);
+        const response = await traffic().fetch("https://internal/visit", {
+          method:"POST", body:JSON.stringify({ip:key,visitor}),
+        });
+        return respond(await response.json());
+      }
       const { success } = await env.LOGIN_LIMITER.limit({ key });
       if (!success) return respond({ error: "请求次数过多，请稍后重试。" }, 429);
-      const path = new URL(request.url).pathname;
       if (path.startsWith("/guest/") && path !== "/guest/settings") {
         return respond(await guestApi(request, env, path, key));
       }
@@ -578,6 +592,9 @@ export default {
       }
       if (!await authenticate(request, env)) {
         return respond({ error: "密码不正确。" }, 401);
+      }
+      if (path === "/stats/details" && request.method === "GET") {
+        return respond(await (await traffic().fetch("https://internal/details" + url.search)).json());
       }
       if (path === "/guest/settings") return respond(await guestApi(request, env, path, key));
       return respond(await handle(request, env));

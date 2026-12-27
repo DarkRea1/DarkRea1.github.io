@@ -1169,3 +1169,20 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
 }
 
 .free-board:not(.laying-out) .home-header:has(#inline-edit:not([hidden])) { z-index: 3; }
+
+traffic-card { display: block; color: var(--ink); font-variant-numeric: tabular-nums; }
+traffic-card :is(button,input) {
+  background: #ffffffa8; padding: .32rem .65rem; border-radius: 1rem;
+  border: 1px solid #fff9; cursor: pointer; font-size: .88rem; max-width: 100%;
+}
+traffic-card button:hover { background: #fff; }
+.traffic-controls { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; }
+.traffic-metrics { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:.5rem; margin:1rem 0; }
+.traffic-metrics div { background:#ffffff68; border:1px solid #fffa; padding:.7rem; border-radius:1rem; font-size:.85rem; }
+.traffic-metrics strong { display:block; font-size:clamp(1.5rem,3vw,2.3rem); line-height:1.2; margin-top:.25rem; }
+.traffic-week { display:flex; align-items:end; gap:.2rem; margin:.3rem 0 .65rem; overflow:auto; }
+.traffic-week button { flex:1; min-width:2.6rem; padding:.15rem; font-size:.75rem; border-radius:.65rem; }
+.traffic-week i { display:block; border-radius:.4rem; width:60%; margin:.15rem auto; background:linear-gradient(#41a1ff,#1062ce); }
+traffic-card summary { cursor:pointer; margin-top:.75rem; font-weight:600; }
+.traffic-addresses { overflow:auto; margin-top:.4rem; }
+.traffic-addresses table { font-size:.85rem; width:100%; text-align:left; background:#fffa; border-radius:.65rem; padding:.35rem; }
