@@ -1162,7 +1162,28 @@ html:has(.home-board)::-webkit-scrollbar,
 .free-board .home-header.placed h1 { font-size: clamp(2rem, 5vw, 4rem); margin-top: .35rem; }
 .free-board .placed:focus-within { z-index: 2; }
 .free-board .placed:is(.home-header,section):hover { z-index: 1; }
-.free-board.laying-out { padding-bottom: 45vh; }
+.free-board.laying-out { position: relative; padding-bottom: 45vh; }
+.layout-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: clip;
+}
+.layout-guides i {
+  position: absolute;
+  filter: drop-shadow(0 0 1px white);
+}
+.layout-guides i.vertical {
+  inset-block: 0;
+  border-left: 2px dashed #ff287b;
+  transform: translateX(-1px);
+}
+.layout-guides i.horizontal {
+  inset-inline: 0;
+  border-top: 2px dashed #ff287b;
+  transform: translateY(-1px);
+}
 .free-board.laying-out > .layout-frame {
   position: relative;
   z-index: 4;
