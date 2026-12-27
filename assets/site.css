@@ -1082,11 +1082,65 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
 .direct-mode .direct-bar button[aria-pressed=true] { background: #cbe2ff; }
 .direct-preview .home-grid a, .direct-preview .home-header a { pointer-events: none; }
 
+/* Only the automatic desktop layout uses the centered reading column. */
+body:has(> .home-board.free-board) {
+  width: 100%;
+  margin: 0;
+}
+body:has(> .home-board.free-board) .direct-bar {
+  box-sizing: border-box;
+  width: min(calc(100% - 1rem), 66rem);
+  margin-inline: auto;
+}
+html:has(.home-board),
+.home-board, .home-board * {
+  scrollbar-width: none;
+}
+html:has(.home-board)::-webkit-scrollbar,
+.home-board::-webkit-scrollbar,
+.home-board *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+@media (max-width: 700px) {
+  body:has(> .home-board) {
+    width: 100%;
+    margin: 0;
+  }
+  body:has(> .home-board) .direct-bar {
+    margin-inline: .5rem;
+  }
+  /* The first row grows with the viewport, keeping space above the profile. */
+  body:not(.direct-mode) .home-board:not(.free-board),
+  .direct-preview .home-board:not(.free-board) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(100vh, auto) auto;
+    grid-template-rows: minmax(100dvh, auto) auto;
+  }
+  .home-board:not(.free-board) .home-header {
+    align-self: end;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .home-board:not(.free-board) :is(.home-header, .home-grid, .home-grid > section) {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+  .home-board:not(.free-board) .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-board:not(.free-board) .home-header h1 { overflow-wrap: anywhere; }
+  .direct-mode:not(.direct-preview) .home-grid > section { min-width: 0; }
+}
+
 /* Cards share a single grid cell. Their margins determine the canvas height. */
 .free-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto;
+  min-height: 100dvh;
+  align-content: start;
   align-items: start;
   isolation: isolate;
 }
@@ -1100,7 +1154,7 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
   height: var(--height);
   justify-self: start;
   overflow: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   overflow-wrap: anywhere;
 }
 .free-board .home-grid section:not(.placed) { margin-top: 1rem; }
@@ -1166,6 +1220,8 @@ body:has(#editor.wallpaper-view) > :not(#editor, #live-wallpaper) { visibility: 
 @media(max-width:700px) {
   .layout-actions { flex-basis: 100%; }
   .layout-frame .layout-size { width: 2.5rem; height: 2.5rem; }
+  .free-board.laying-out > .layout-frame { touch-action: pan-y; }
+  .free-board.laying-out .layout-move { padding-block: .45rem; }
 }
 
 .free-board:not(.laying-out) .home-header:has(#inline-edit:not([hidden])) { z-index: 3; }

@@ -83,6 +83,8 @@ export function startLayout(board, draft, render, message, actions) {
     }
     frame.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
+      // Leave card bodies available for vertical swipes on edge-to-edge layouts.
+      if (event.pointerType === "touch" && event.target === frame && media.matches) return;
       event.preventDefault();
       select(index);
       const sizing = event.target === resize;
@@ -117,14 +119,18 @@ export function startLayout(board, draft, render, message, actions) {
     device = media.matches ? "mobile" : "desktop";
     render(draft, true);
     cards = [...board.querySelectorAll(".home-header, .home-grid > section")];
+    // Measure the centered cards first, then map them to the full viewport.
     const rect = board.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const inset = device === "desktop" && !board.classList.contains("free-board")
+      ? parseFloat(getComputedStyle(document.body).marginTop) || 0 : 0;
     boxes = cards.map((card, i) => {
       const saved = models[i].layout?.[device];
       if (saved) return {...saved};
       const r = card.getBoundingClientRect();
-      const w = clamp(r.width / rect.width * limit, 1000, limit);
-      return { x: clamp((r.left - rect.left) / rect.width * limit, 0, limit - w),
-        y: clamp(r.top - rect.top, 0, 100000), w, h: clamp(Math.ceil(r.height), 96, 8000) };
+      const w = clamp(r.width / width * limit, 1000, limit);
+      return { x: clamp(r.left / width * limit, 0, limit - w),
+        y: clamp(r.top - rect.top + inset, 0, 100000), w, h: clamp(Math.ceil(r.height), 96, 8000) };
     });
     board.classList.add("free-board", "laying-out");
     frames = cards.map((_, i) => makeFrame(i));
