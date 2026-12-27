@@ -374,6 +374,7 @@ function validateHomepage(settings, origin) {
       return {
         title: homepageText(block.title, 80, "模块名称", true),
         autoNotes: block.autoNotes === true,
+        wide: block.wide === true,
         items: block.items.map((item) => {
           const note = item?.note ?? "";
           if (typeof note !== "string" || (note && !noteName.test(note))) {
@@ -499,7 +500,7 @@ async function guestApi(request, env, path, ip) {
   const admins = new Set(modules.flatMap(b => b.items.filter(i => visibilityOf(i) === "admin").map(i => i.note)).filter(Boolean));
   if (path === "/guest/homepage") {
     return { modules: modules.map(b => ({
-      title: b.title, autoNotes: b.autoNotes,
+      title: b.title, autoNotes: b.autoNotes, wide: b.wide === true,
       items: b.items.filter(i => visibilityOf(i) !== "admin" && !admins.has(i.note)),
     })).filter(b => b.items.length || b.autoNotes) };
   }

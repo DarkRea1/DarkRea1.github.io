@@ -9,6 +9,7 @@
       </div>
     </div>
     <div class="editor-row" id="home-actions" hidden>
+      <button id="inline-switch" type="button">页内编辑</button>
       <button id="add-module" type="button">添加模块</button>
       <button id="preview-home" type="button" aria-controls="home-preview" aria-expanded="false">预览主页</button>
       <button type="submit" form="homepage-editor">保存主页</button>
@@ -221,6 +222,7 @@
   <details class="home-module editor-section" open>
     <summary>模块</summary>
     <label>模块名称<input data-name maxlength="80" required></label>
+    <label class="markdown-smart-toggle"><input type="checkbox" data-wide> 占满整行</label>
     <label class="markdown-smart-toggle"><input type="checkbox" data-auto> 自动收录全部笔记（含新发布的文档）</label>
     <div class="editor-row">
       <button type="button" data-up>上移</button>

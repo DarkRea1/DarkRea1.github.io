@@ -710,6 +710,7 @@ function addModule(block = { items: [] }) {
   name.value = block.title || "";
   bindSummary(row, name, () => "新模块");
   row.querySelector("[data-auto]").checked = !!block.autoNotes;
+  row.querySelector("[data-wide]").checked = !!block.wide;
   const items = row.querySelector("[data-items]");
   row.querySelector("[data-add]").onclick = () => addItem(items);
   block.items.forEach(item => addItem(items, item));
@@ -724,6 +725,7 @@ function readHomepageInputs() {
     modules: Array.from(moduleFields.children, block => ({
       title: block.querySelector("[data-name]").value.trim(),
       autoNotes: block.querySelector("[data-auto]").checked,
+      wide: block.querySelector("[data-wide]").checked,
       items: Array.from(block.querySelector("[data-items]").children, row => {
         const note = row.querySelector("[data-note]").value;
         return {
@@ -751,6 +753,13 @@ async function loadHomepage() {
   const { settings, sha, supportsModules, supportsGuests } = await api("/homepage");
   if (!supportsModules || !supportsGuests) throw new Error("请先更新 Cloudflare Worker。");
   homepageSha = sha;
+  fillHomepage(settings);
+  savedHomepage = readHomepageInputs();
+  homeFields.hidden = false;
+  byId("home-actions").hidden = mode !== "homepage" || workspace.hidden;
+}
+
+function fillHomepage(settings) {
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
   homeGithub.value = settings.githubUrl;
@@ -760,9 +769,6 @@ async function loadHomepage() {
     { title: "技术笔记", autoNotes: true, items: [] },
   ];
   modules.forEach(addModule);
-  savedHomepage = readHomepageInputs();
-  homeFields.hidden = false;
-  byId("home-actions").hidden = mode !== "homepage" || workspace.hidden;
 }
 
 function itemArticle(item) {
@@ -801,8 +807,9 @@ function renderHomepage(settings) {
   intro.textContent = settings.intro;
   intro.hidden = !settings.intro;
   const github = byId("profile-github");
-  github.href = settings.githubUrl;
-  github.hidden = !settings.githubUrl;
+  const profileUrl = mediaUrl(settings.githubUrl);
+  github.href = profileUrl || "#";
+  github.hidden = !profileUrl;
   document.title = `个人主页 · ${settings.title}`;
 
   renderHomeMarkdown(intro.parentElement).catch(() => {});
@@ -820,6 +827,7 @@ function moduleSections(modules, authenticated, guest = false) {
   for (const block of modules) {
     const section = document.createElement("section");
     const heading = document.createElement("h2");
+    section.classList.toggle("wide", !!block.wide);
     heading.textContent = block.title;
     section.append(heading);
     const items = [...block.items];
@@ -1204,7 +1212,7 @@ if (!apiUrl) {
   });
 
   window.addEventListener("beforeunload", (event) => {
-    if (!unlocked || (!noteDirty() && !appearanceDirty() && !homepageDirty())) return;
+    if (!unlocked || (!pageEditor?.dirty() && !noteDirty() && !appearanceDirty() && !homepageDirty())) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -1244,6 +1252,46 @@ if (!apiUrl) {
     workspace.scrollTop = 0;
     status.textContent = "已开启主页实时预览。";
   }));
+  async function publishHomepage(settings) {
+    const result = await api("/homepage", { settings, sha: homepageSha });
+    homepageSha = result.sha;
+    savedHomepage = settings;
+    renderHomepage(settings);
+  }
+
+  let pageEditor;
+  async function startPageEditor() {
+    if (!unlocked || busy || pageEditor) return;
+    if (!savedHomepage) return openEditor("homepage");
+    const module = await import("./page-editor.js").catch(() => null);
+    if (!module) {
+      openEditor("homepage");
+      status.textContent = "页内编辑加载失败，已打开表单。";
+      return;
+    }
+    if (!unlocked || busy || pageEditor) return;
+    if (panel.open) panel.close();
+    setPreviewOpen(false);
+    const draft = readHomepageInputs();
+    pageEditor = module.editPage(draft, catalog, {
+      render: renderHomepage,
+      publish: settings => homepageDirty() || JSON.stringify(settings) !== JSON.stringify(savedHomepage)
+        ? publishHomepage(settings) : Promise.resolve(),
+      finish(action) {
+        pageEditor = null;
+        if (action !== "cancel") fillHomepage(draft);
+        renderHomepage(savedHomepage);
+        if (action === "form" || action === "login") openEditor("homepage");
+        if (action === "login") {
+          showLogin();
+          status.textContent = "请重新登录，主页草稿已保留。";
+        }
+      },
+    });
+  }
+  byId("inline-edit")?.addEventListener("click", startPageEditor);
+  byId("inline-switch").addEventListener("click", startPageEditor);
+
   homeEditor.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!homepageDirty()) {
@@ -1252,10 +1300,7 @@ if (!apiUrl) {
     }
     run(async () => {
       const settings = readHomepageInputs();
-      const result = await api("/homepage", { settings, sha: homepageSha });
-      homepageSha = result.sha;
-      savedHomepage = settings;
-      renderHomepage(settings);
+      await publishHomepage(settings);
       status.textContent = "主页已保存，GitHub Pages 部署后对访客生效。";
     });
   });

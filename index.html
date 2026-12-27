@@ -7,6 +7,7 @@ title: 个人主页
 <header class="home-header">
   <div class="home-tools">
     <button id="open-guest" type="button" hidden>访客答题</button>
+    <button type="button" id="inline-edit" data-editor-unlocked hidden>页内编辑</button>
     <button class="style-trigger" id="open-style" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="设置" title="设置" data-editor-unlocked hidden>⚙︎</button>
     <button class="editor-trigger" id="open-editor" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="编辑笔记和主页" title="编辑笔记和主页" data-editor-unlocked hidden>✎</button>
   </div>
@@ -50,7 +51,7 @@ title: 个人主页
     {% endcapture %}
     {% assign visible = entries | strip %}
     {% if visible != "" %}
-    <section>
+    <section{% if block.wide %} class="wide"{% endif %}>
       <h2>{{ block.title | escape }}</h2>
       {{ entries }}
     </section>
