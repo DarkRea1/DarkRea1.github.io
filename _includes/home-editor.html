@@ -79,6 +79,14 @@
         <div id="home-preview" class="homepage-preview" hidden></div>
         <details class="editor-section" open>
           <summary>基本信息</summary>
+        <label for="home-preset">主页模板</label>
+        <select id="home-preset">
+          <option value="">原有布局 · 自动 / 自由</option>
+          <option value="hexo">Hexo · 侧栏博客</option>
+          <option value="hugo">Hugo · 极简阅读</option>
+          <option value="docs">Docusaurus · 文档目录</option>
+        </select>
+        <small>模板保留原有区块和坐标。选回原有布局可继续自由拖动。</small>
         <label for="home-title">主页名称</label>
         <input id="home-title" type="text" maxlength="80" required>
         <label for="home-intro">个人简介（Markdown / BBCode）</label>

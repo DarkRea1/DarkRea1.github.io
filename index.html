@@ -4,7 +4,7 @@ title: 个人主页
 ---
 {% assign homepage = site.data.homepage %}
 <button id="open-login" type="button" aria-haspopup="dialog" aria-controls="editor" aria-label="登录" data-editor-locked></button>
-<div class="home-board">
+<div class="home-board" data-preset="{{ homepage.layout.preset | escape }}">
 <header class="home-header" data-layout="{{ homepage.layout | jsonify | escape }}">
   <div class="home-tools">
     <button id="open-guest" type="button" hidden>访客答题</button>

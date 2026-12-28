@@ -1263,3 +1263,73 @@ traffic-card button:hover { background: #fff; }
 traffic-card summary { cursor:pointer; margin-top:.75rem; font-weight:600; }
 .traffic-addresses { overflow:auto; margin-top:.4rem; }
 .traffic-addresses table { font-size:.85rem; width:100%; text-align:left; background:#fffa; border-radius:.65rem; padding:.35rem; }
+
+/* Blog presets share the wallpaper, glass settings and module visibility. */
+:is(.home-board,.homepage-preview)[data-preset]:not([data-preset=""]) .home-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-preset="hexo"] {
+  --glass-radius: .65rem;
+}
+[data-preset="hexo"] .home-header,
+[data-preset="hexo"] .home-grid h2 { text-align: center; }
+[data-preset="hexo"] .home-grid h2::after {
+  content: "";
+  display: block;
+  width: 2rem;
+  margin: .55rem auto 1.6rem;
+  border-bottom: 2px solid currentColor;
+}
+[data-preset="hexo"] .home-grid article { padding-block: .8rem; }
+[data-preset="hugo"] {
+  max-width: 46rem;
+  margin-inline: auto;
+  --glass-radius: 1rem;
+}
+[data-preset="hugo"] .home-grid article { padding-block: 1rem; line-height: 1.85; }
+[data-preset="hugo"] .home-grid article h3 { font-size: 1.28rem; }
+[data-preset="hugo"] .home-header h1 { font-size: clamp(2rem,5vw,3.6rem); }
+[data-preset="hugo"] .home-grid h2 { font-size: 1rem; letter-spacing: .13em; color: var(--muted); }
+[data-preset="docs"] { --glass-radius: .85rem; --accent: #076454; }
+[data-preset="docs"] .home-grid h2 { border-left: .25rem solid var(--accent); padding-left: .75rem; }
+[data-preset="docs"] .home-grid section { scroll-margin-top: 6rem; }
+.module-index { display: grid; gap: .35rem; margin-top: 1.3rem; }
+.module-index button {
+  background: #ffffff50;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  padding: .45rem .75rem;
+  border: 0;
+  border-radius: .4rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.module-index button:is(:hover,:focus-visible) { background: #d2f8ed; }
+.direct-bar select[aria-label="主页模板"] { max-width: 12rem; }
+@media (min-width: 701px) {
+  :is(.home-board,.homepage-preview:not([hidden])):is([data-preset="hexo"],[data-preset="docs"]) {
+    display: grid;
+    grid-template-columns: minmax(14rem, 29%) minmax(0, 1fr);
+    gap: 1.4rem;
+    align-items: start;
+  }
+  .home-board:is([data-preset="hexo"],[data-preset="docs"]) .home-header {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 1.2rem;
+  }
+  .direct-mode .home-board:is([data-preset="hexo"],[data-preset="docs"]) .home-header { position: relative; top: auto; }
+  :is([data-preset="hexo"],[data-preset="docs"]) .home-header h1 {
+    font-size: clamp(1.55rem, 2.8vw, 2rem);
+    overflow-wrap: anywhere;
+  }
+  :is([data-preset="hexo"],[data-preset="docs"]) .home-grid { margin-top: 0; }
+}
+@media (max-width: 700px) {
+  .module-index { display: flex; overflow-x: auto; }
+  .module-index button { flex: none; }
+}

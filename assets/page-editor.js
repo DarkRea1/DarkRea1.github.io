@@ -66,12 +66,14 @@ export function editPage(draft, catalog, {render, publish, finish}) {
       arrange.textContent = "编辑内容";
       arrange.setAttribute("aria-label", "编辑内容");
       add.hidden = true;
+      preset.hidden = true;
       endLayout = startLayout(board, draft, render, message, actions);
     }
   });
   function stopLayout() {
     endLayout?.();
     endLayout = null;
+    preset.hidden = false;
     arrange.textContent = "自由布局";
     arrange.setAttribute("aria-label", "自由布局");
     document.body.classList.remove("direct-preview");
@@ -85,7 +87,7 @@ export function editPage(draft, catalog, {render, publish, finish}) {
     document.body.classList.toggle("direct-preview", preview);
     previewButton.textContent = preview ? "继续编辑" : "预览";
     previewButton.setAttribute("aria-label", previewButton.textContent);
-    arrange.hidden = preview;
+    arrange.hidden = preview || !!preset.value;
     if (preview) render(draft);
     else if (returnToLayout) arrange.click();
     else draw();
@@ -125,7 +127,20 @@ export function editPage(draft, catalog, {render, publish, finish}) {
     grid.lastElementChild.querySelector("input").focus();
   });
   add.className = "direct-add";
-  bar.append(message, actions, add, arrange, previewButton, button("表单编辑", () => close("form")),
+  const preset = document.getElementById("home-preset").cloneNode(true);
+  preset.removeAttribute("id");
+  preset.setAttribute("aria-label", "主页模板");
+  preset.value = draft.layout?.preset || "";
+  arrange.hidden = !!preset.value;
+  preset.onchange = () => {
+    returnToLayout = false;
+    if (preset.value) draft.layout.preset = preset.value;
+    else delete draft.layout.preset;
+    if (!preview) previewButton.click();
+    else render(draft);
+    message.textContent = "切换模板预览，保存后生效";
+  };
+  bar.append(message, actions, preset, add, arrange, previewButton, button("表单编辑", () => close("form")),
     button("取消", () => {
       if (!dirty() || confirm("丢弃本次页内编辑的修改？")) close("cancel");
     }), save);
@@ -161,9 +176,11 @@ export function editPage(draft, catalog, {render, publish, finish}) {
   }
 
   function draw() {
+    board.dataset.preset = "";
+    header.querySelector(".module-index")?.remove();
     board.classList.remove("free-board");
     header.classList.remove("placed");
-    message.textContent = "点击文字修改 · 选择自由布局调整位置和大小";
+    message.textContent = preset.value ? "点击文字修改 · 预览查看模板效果" : "点击文字修改 · 选择自由布局调整位置和大小";
     grid.replaceChildren();
     draft.modules.forEach((block,index) => {
       const section = element("section",block.wide ? "wide" : "");

@@ -380,7 +380,10 @@ function validateHomepage(settings, origin) {
     throw new RequestError(400, "请刷新页面，主页最多可添加 24 个模块。");
   }
   return {
-    layout: validateLayout(settings.layout),
+    layout: {
+      ...validateLayout(settings.layout),
+      ...(["hexo", "hugo", "docs"].includes(settings.layout?.preset) ? {preset: settings.layout.preset} : {}),
+    },
     title: homepageText(settings.title, 80, "主页名称", true),
     intro: homepageText(settings.intro, 240, "个人简介"),
     githubUrl: homepageLink(settings.githubUrl, origin, "GitHub 链接"),

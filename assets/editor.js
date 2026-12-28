@@ -721,8 +721,12 @@ function addModule(block = { items: [] }) {
 }
 
 function readHomepageInputs() {
+  const layout = JSON.parse(homeFields.dataset.layout || "{}");
+  const preset = byId("home-preset").value;
+  if (preset) layout.preset = preset;
+  else delete layout.preset;
   return {
-    layout: JSON.parse(homeFields.dataset.layout || "{}"),
+    layout,
     title: homeTitle.value.trim(),
     intro: homeIntro.value.trim(),
     githubUrl: homeGithub.value.trim(),
@@ -767,6 +771,7 @@ async function loadHomepage() {
 
 function fillHomepage(settings) {
   homeFields.dataset.layout = JSON.stringify(settings.layout || {});
+  byId("home-preset").value = settings.layout?.preset || "";
   homeTitle.value = settings.title;
   homeIntro.value = settings.intro;
   homeGithub.value = settings.githubUrl;
@@ -867,14 +872,34 @@ function moduleSections(modules, authenticated, guest = false, includeEmpty = fa
   return sections;
 }
 
+function applyPreset(board, preset) {
+  board.dataset.preset = preset || "";
+  board.querySelector(".module-index")?.remove();
+  if (preset !== "docs") return;
+  const nav = document.createElement("nav");
+  nav.className = "module-index";
+  nav.setAttribute("aria-label", "模块目录");
+  for (const section of board.querySelectorAll(".home-grid > section")) {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.textContent = section.querySelector("h2").textContent;
+    link.onclick = () => section.scrollIntoView({block: "start"});
+    nav.append(link);
+  }
+  board.querySelector(".home-header").append(nav);
+}
+
 function layoutBoard() {
   const board = document.querySelector(".home-board");
   if (!board) return;
   const device = window.matchMedia?.("(max-width: 700px)").matches ? "mobile" : "desktop";
+  let preset;
+  try { preset = JSON.parse(board.querySelector(".home-header").dataset.layout)?.preset; } catch {}
+  applyPreset(board, preset);
   let placed = false;
   for (const card of board.querySelectorAll(".home-header, .home-grid > section")) {
     let box;
-    try { box = JSON.parse(card.dataset.layout || "{}")?.[device]; } catch {}
+    try { if (!preset) box = JSON.parse(card.dataset.layout || "{}")?.[device]; } catch {}
     card.classList.toggle("placed", !!box);
     if (!box) continue;
     placed = true;
@@ -1268,7 +1293,14 @@ if (!apiUrl) {
     intro.className = "home-markdown";
     intro.dataset.homeMarkdown = "";
     intro.textContent = settings.intro;
-    homePreview.replaceChildren(heading, intro, ...moduleSections(settings.modules, true));
+    const header = document.createElement("header");
+    header.className = "home-header";
+    header.append(heading, intro);
+    const grid = document.createElement("div");
+    grid.className = "home-grid";
+    grid.append(...moduleSections(settings.modules, true));
+    homePreview.replaceChildren(header, grid);
+    applyPreset(homePreview, settings.layout.preset);
     await renderHomeMarkdown(homePreview);
     setPreviewOpen(true);
   }
