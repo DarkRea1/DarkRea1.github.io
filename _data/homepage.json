@@ -1,4 +1,7 @@
 {
+  "layout": {
+    "preset": "hexo"
+  },
   "title": "NewBlash",
   "intro": "[color=#ffee22]世界を笑顔に[/color]",
   "githubUrl": "https://github.com/DarkRea1",
@@ -6,6 +9,8 @@
     {
       "title": "项目",
       "autoNotes": false,
+      "layout": {},
+      "wide": false,
       "items": [
         {
           "title": "语言模型推理加速评测",
@@ -36,13 +41,16 @@
     {
       "title": "笔记",
       "autoNotes": true,
+      "layout": {},
+      "wide": false,
       "items": []
     },
     {
       "title": "访问统计",
-      "type": "stats",
-      "wide": true,
       "autoNotes": false,
+      "type": "stats",
+      "layout": {},
+      "wide": true,
       "items": []
     }
   ]
